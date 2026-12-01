@@ -534,18 +534,27 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                         if (isOrganizer) {
                                           TournamentOwnerMenuDialog.show(
                                             context,
-                                            onEdit: () {
-                                              Navigator.of(context).push(
+                                            onEdit: () async {
+                                              final changed = await Navigator.of(context).push<bool>(
                                                 MaterialPageRoute(
                                                   builder: (ctx) => CreateTournamentScreen(
                                                     isEditing: true,
+                                                    tournamentId: t.id,
                                                     initialTitle: t.title,
+                                                    initialRules: t.rules,
                                                     initialDays: t.numDays,
                                                     initialPigeons: t.pigeonCount,
+                                                    initialScheduleIndex: t.scheduleType == 'every_day' ? 0 : 1,
+                                                    initialFlyTime: t.flyTime,
+                                                    initialEndTime: t.endTime,
+                                                    initialStartDate: t.startDate,
                                                     initialContact: t.organizerContact ?? '',
                                                   ),
                                                 ),
                                               );
+                                              if (changed == true && mounted) {
+                                                _loadTournamentData(silent: true);
+                                              }
                                             },
                                             onAddParticipant: _navigateToAddParticipant,
                                             onManageParticipants: () {

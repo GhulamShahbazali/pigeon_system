@@ -62,6 +62,14 @@ class TournamentsRepository {
     );
   }
 
+  Future<Result<Map<String, dynamic>>> updateTournament(String tournamentId, Map<String, dynamic> body) async {
+    return _apiClient.patch<Map<String, dynamic>>(
+      '/tournaments/$tournamentId',
+      data: body,
+      fromJson: (data) => data is Map<String, dynamic> ? data : {},
+    );
+  }
+
   Future<Result<Map<String, dynamic>>> addParticipant(String tournamentId, Map<String, dynamic> body) async {
     return _apiClient.post<Map<String, dynamic>>(
       '/tournaments/$tournamentId/participants',

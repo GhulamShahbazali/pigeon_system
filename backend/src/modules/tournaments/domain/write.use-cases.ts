@@ -6,6 +6,7 @@ import {
   RecordFlightInput,
   TOURNAMENT_REPOSITORY,
   UpdateFlightInput,
+  UpdateTournamentInput,
 } from './tournament.repository';
 import { Err, Ok, Result } from '../../../shared/result/result';
 import { DomainError } from '../../../shared/errors/domain-error';
@@ -38,6 +39,63 @@ export class CreateTournamentUseCase {
       entityId: id,
     });
     return Ok({ id });
+  }
+}
+
+export interface UpdateTournamentCommand {
+  tournamentId: string;
+  title?: string;
+  rules?: string;
+  pigeonCount?: number;
+  numDays?: number;
+  scheduleType?: 'every_day' | 'alternate_days';
+  flyTime?: string;
+  endTime?: string;
+  startDate?: string;
+  organizerContact?: string;
+}
+
+@Injectable()
+export class UpdateTournamentUseCase {
+  constructor(
+    @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
+    private readonly emit: EmitService,
+  ) {}
+  async execute(actorId: string, cmd: UpdateTournamentCommand): Promise<Result<null>> {
+    const t = await this.repo.findSummary(cmd.tournamentId);
+    if (!t) return Err(new NotFoundError('tournament'));
+    if (t.organizerId !== actorId) {
+      return Err(new ForbiddenError('Only the organizer can edit the tournament'));
+    }
+
+    // Day rows are derived from start_date/num_days/schedule_type/fly_time. They
+    // can only be regenerated before the tournament starts — once underway,
+    // regenerating would clobber recorded flights, so those fields are ignored.
+    const started = !!t.startDate && _startOfUtcDay(new Date()) >= _startOfUtcDay(t.startDate);
+    const regenerateDays =
+      !started &&
+      cmd.numDays !== undefined &&
+      cmd.scheduleType !== undefined &&
+      cmd.flyTime !== undefined &&
+      cmd.startDate !== undefined;
+
+    const input: UpdateTournamentInput = {
+      title: cmd.title,
+      rules: cmd.rules,
+      pigeonCount: cmd.pigeonCount,
+      endTime: cmd.endTime,
+      organizerContact: cmd.organizerContact,
+      regenerateDays,
+      numDays: regenerateDays ? cmd.numDays : undefined,
+      scheduleType: regenerateDays ? cmd.scheduleType : undefined,
+      flyTime: regenerateDays ? cmd.flyTime : undefined,
+      startDate: regenerateDays ? cmd.startDate : undefined,
+    };
+    await this.repo.update(cmd.tournamentId, input);
+    this.emit.toRoom(`tournament:${cmd.tournamentId}`, 'tournament.update', {
+      tournament_id: cmd.tournamentId,
+    });
+    return Ok(null);
   }
 }
 

@@ -72,6 +72,9 @@ class TournamentDetailModel {
   final int numDays;
   final int pigeonCount;
   final String status;
+  final String? flyTime; // HH:MM
+  final String? endTime; // HH:MM
+  final String? startDate; // YYYY-MM-DD
   final String? organizerContact;
   final int? overallAvgSeconds;
   final int likeCount;
@@ -94,6 +97,9 @@ class TournamentDetailModel {
     required this.numDays,
     required this.pigeonCount,
     required this.status,
+    this.flyTime,
+    this.endTime,
+    this.startDate,
     this.organizerContact,
     this.overallAvgSeconds,
     required this.likeCount,
@@ -118,6 +124,9 @@ class TournamentDetailModel {
       numDays: (json['num_days'] as num?)?.toInt() ?? 1,
       pigeonCount: (json['pigeon_count'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? 'active',
+      flyTime: json['fly_time']?.toString(),
+      endTime: json['end_time']?.toString(),
+      startDate: json['start_date']?.toString(),
       organizerContact: json['organizer_contact']?.toString(),
       overallAvgSeconds: (json['overall_avg_seconds'] as num?)?.toInt(),
       likeCount: (json['like_count'] as num?)?.toInt() ?? 0,

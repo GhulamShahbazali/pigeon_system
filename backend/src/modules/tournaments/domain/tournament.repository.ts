@@ -13,6 +13,20 @@ export interface CreateTournamentInput {
   organizerContact?: string;
 }
 
+export interface UpdateTournamentInput {
+  title?: string;
+  rules?: string;
+  pigeonCount?: number;
+  endTime?: string; // HH:MM
+  organizerContact?: string;
+  // Schedule-affecting — only applied when `regenerateDays` is true (before start):
+  regenerateDays: boolean;
+  numDays?: number;
+  scheduleType?: 'every_day' | 'alternate_days';
+  flyTime?: string; // HH:MM
+  startDate?: string; // YYYY-MM-DD
+}
+
 export interface AddParticipantInput {
   tournamentId: string;
   name: string;
@@ -49,6 +63,7 @@ export interface TournamentSummary {
 
 export interface ITournamentRepository {
   create(input: CreateTournamentInput): Promise<string>; // returns id
+  update(id: string, input: UpdateTournamentInput): Promise<void>;
   findSummary(id: string): Promise<TournamentSummary | null>;
   findDetail(id: string, viewerId: string): Promise<any | null>;
   list(

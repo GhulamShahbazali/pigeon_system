@@ -13,6 +13,7 @@ import '../../data/tournaments_repository.dart';
 
 class CreateTournamentScreen extends StatefulWidget {
   final bool isEditing;
+  final String? tournamentId; // required when isEditing
   final String? initialTitle;
   final String? initialRules;
   final int? initialDays;
@@ -26,6 +27,7 @@ class CreateTournamentScreen extends StatefulWidget {
   const CreateTournamentScreen({
     super.key,
     this.isEditing = false,
+    this.tournamentId,
     this.initialTitle,
     this.initialRules,
     this.initialDays,
@@ -74,13 +76,50 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     _titleController = TextEditingController(text: widget.initialTitle ?? '');
     _rulesController = TextEditingController(text: widget.initialRules ?? '');
 
-    final initialDate = _startDate;
-    final formattedDate = '${initialDate.day} ${_months[initialDate.month - 1]} ${initialDate.year}';
-    _startDateController = TextEditingController(text: widget.initialStartDate ?? formattedDate);
+    // When editing, the screen receives raw backend formats (start_date as
+    // YYYY-MM-DD, times as HH:MM) — parse them into the typed values so the
+    // pickers AND the saved payload reflect the real tournament.
+    final parsedDate = _parseYmd(widget.initialStartDate);
+    if (parsedDate != null) _startDate = parsedDate;
+    final parsedFly = _parseHm(widget.initialFlyTime);
+    if (parsedFly != null) _flyTime = parsedFly;
+    final parsedEnd = _parseHm(widget.initialEndTime);
+    if (parsedEnd != null) _endTime = parsedEnd;
 
-    _flyTimeController = TextEditingController(text: widget.initialFlyTime ?? '06:00 AM');
-    _endTimeController = TextEditingController(text: widget.initialEndTime ?? '06:00 PM');
+    _startDateController = TextEditingController(text: _formatDate(_startDate));
+    _flyTimeController = TextEditingController(text: _format12(_flyTime));
+    _endTimeController = TextEditingController(text: _format12(_endTime));
     _contactController = TextEditingController(text: widget.initialContact ?? '');
+  }
+
+  static DateTime? _parseYmd(String? s) {
+    if (s == null || s.isEmpty) return null;
+    final parts = s.split('-');
+    if (parts.length != 3) return null;
+    final y = int.tryParse(parts[0]);
+    final m = int.tryParse(parts[1]);
+    final d = int.tryParse(parts[2]);
+    if (y == null || m == null || d == null) return null;
+    return DateTime(y, m, d);
+  }
+
+  static TimeOfDay? _parseHm(String? s) {
+    if (s == null || s.isEmpty) return null;
+    final parts = s.split(':');
+    if (parts.length < 2) return null;
+    final h = int.tryParse(parts[0]);
+    final mi = int.tryParse(parts[1]);
+    if (h == null || mi == null) return null;
+    return TimeOfDay(hour: h, minute: mi);
+  }
+
+  String _formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+
+  String _format12(TimeOfDay t) {
+    final hour = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
+    final minute = t.minute.toString().padLeft(2, '0');
+    final period = t.period == DayPeriod.am ? 'AM' : 'PM';
+    return '${hour.toString().padLeft(2, '0')}:$minute $period';
   }
 
   @override
@@ -134,11 +173,6 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
   }
 
   Future<void> _handleCreate() async {
-    if (widget.isEditing) {
-      Navigator.of(context).pop();
-      return;
-    }
-
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -165,14 +199,25 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
       'start_date': '$startYear-$startMonth-$startDay',
     };
 
-    if (_rulesController.text.trim().isNotEmpty) {
+    if (widget.isEditing) {
+      // Send rules/contact even when empty so the organizer can clear them.
       payload['rules'] = _rulesController.text.trim();
-    }
-    if (_contactController.text.trim().isNotEmpty) {
       payload['organizer_contact'] = _contactController.text.trim();
+    } else {
+      if (_rulesController.text.trim().isNotEmpty) {
+        payload['rules'] = _rulesController.text.trim();
+      }
+      if (_contactController.text.trim().isNotEmpty) {
+        payload['organizer_contact'] = _contactController.text.trim();
+      }
     }
 
     setState(() => _isCreating = true);
+
+    if (widget.isEditing) {
+      await _handleUpdate(payload);
+      return;
+    }
 
     try {
       final res = await _tournamentsRepo.createTournament(payload);
@@ -205,6 +250,39 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
         );
         context.pushReplacement('/tournaments/detail/$createdId?isOwner=true');
       }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+        setState(() => _isCreating = false);
+      }
+    }
+  }
+
+  Future<void> _handleUpdate(Map<String, dynamic> payload) async {
+    final id = widget.tournamentId ?? '';
+    if (id.isEmpty) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Missing tournament id')),
+        );
+        setState(() => _isCreating = false);
+      }
+      return;
+    }
+    try {
+      final res = await _tournamentsRepo.updateTournament(id, payload);
+      if (!mounted) return;
+      if (res is FailureResult<Map<String, dynamic>>) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(res.message)));
+        setState(() => _isCreating = false);
+        return;
+      }
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Tournament updated')),
+      );
+      Navigator.of(context).pop(true); // signal the detail screen to reload
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(

@@ -8,6 +8,7 @@ import {
   RecordFlightInput,
   TournamentSummary,
   UpdateFlightInput,
+  UpdateTournamentInput,
 } from '../domain/tournament.repository';
 import {
   FlightBeforeReleaseError,
@@ -107,6 +108,55 @@ export class PrismaTournamentRepository implements ITournamentRepository {
       select: { id: true },
     });
     return t.id;
+  }
+
+  async update(id: string, input: UpdateTournamentInput): Promise<void> {
+    const data: Record<string, unknown> = {};
+    if (input.title !== undefined) data.title = input.title;
+    if (input.rules !== undefined) data.rules = input.rules ?? null;
+    if (input.pigeonCount !== undefined) data.pigeonCount = input.pigeonCount;
+    if (input.endTime !== undefined) data.endTime = input.endTime;
+    if (input.organizerContact !== undefined) data.organizerContact = input.organizerContact ?? null;
+
+    // Schedule-affecting fields + day-row regeneration — only before the
+    // tournament starts (the use case sets regenerateDays accordingly).
+    if (
+      input.regenerateDays &&
+      input.numDays !== undefined &&
+      input.scheduleType !== undefined &&
+      input.flyTime !== undefined &&
+      input.startDate !== undefined
+    ) {
+      const t = await this.prisma.tournament.findUnique({
+        where: { id },
+        select: { organizer: { select: { timezone: true } } },
+      });
+      const tz = t?.organizer?.timezone ?? 'Asia/Karachi';
+      const step = input.scheduleType === 'alternate_days' ? 2 : 1;
+      const days = Array.from({ length: input.numDays }, (_, i) => {
+        const date = addDays(input.startDate!, i * step);
+        return {
+          dayNumber: i + 1,
+          date: new Date(`${date}T00:00:00Z`),
+          releaseAt: zonedToUtc(date, input.flyTime!, tz),
+        };
+      });
+      data.numDays = input.numDays;
+      data.scheduleType = input.scheduleType;
+      data.flyTime = input.flyTime;
+      data.startDate = new Date(`${input.startDate}T00:00:00Z`);
+
+      await this.prisma.$transaction([
+        this.prisma.tournamentDay.deleteMany({ where: { tournamentId: id } }),
+        this.prisma.tournament.update({
+          where: { id },
+          data: { ...data, days: { create: days } },
+        }),
+      ]);
+      return;
+    }
+
+    await this.prisma.tournament.update({ where: { id }, data });
   }
 
   async findSummary(id: string): Promise<TournamentSummary | null> {

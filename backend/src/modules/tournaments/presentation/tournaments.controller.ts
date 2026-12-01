@@ -13,6 +13,7 @@ import { CurrentUser, AuthUser } from '../../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../../shared/pipes/zod-validation.pipe';
 import {
   CreateTournamentUseCase,
+  UpdateTournamentUseCase,
   AddParticipantUseCase,
   RecordFlightUseCase,
   UpdateFlightUseCase,
@@ -23,11 +24,13 @@ import { TournamentQueries } from '../domain/read.use-cases';
 import {
   AddParticipantSchema,
   CreateTournamentSchema,
+  UpdateTournamentSchema,
   ListQuerySchema,
   RecordFlightSchema,
   UpdateFlightSchema,
   type AddParticipantDto,
   type CreateTournamentDto,
+  type UpdateTournamentDto,
   type ListQueryDto,
   type RecordFlightDto,
   type UpdateFlightDto,
@@ -44,6 +47,7 @@ import {
 export class TournamentsController {
   constructor(
     private readonly create: CreateTournamentUseCase,
+    private readonly updateTournamentUc: UpdateTournamentUseCase,
     private readonly addParticipant: AddParticipantUseCase,
     private readonly recordFlight: RecordFlightUseCase,
     private readonly updateFlightUc: UpdateFlightUseCase,
@@ -110,6 +114,28 @@ export class TournamentsController {
     });
     if (!r.ok) throw r.error;
     return r.value;
+  }
+
+  @Patch(':id')
+  async updateTournament(
+    @CurrentUser() user: AuthUser,
+    @Param('id') id: string,
+    @Body(new ZodValidationPipe(UpdateTournamentSchema)) b: UpdateTournamentDto,
+  ) {
+    const r = await this.updateTournamentUc.execute(user.id, {
+      tournamentId: id,
+      title: b.title,
+      rules: b.rules,
+      pigeonCount: b.pigeon_count,
+      numDays: b.num_days,
+      scheduleType: b.schedule_type,
+      flyTime: b.fly_time,
+      endTime: b.end_time,
+      startDate: b.start_date,
+      organizerContact: b.organizer_contact,
+    });
+    if (!r.ok) throw r.error;
+    return { data: { id } };
   }
 
   @Post(':id/participants')

@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 import { TournamentsController } from './presentation/tournaments.controller';
 import {
   CreateTournamentUseCase,
+  UpdateTournamentUseCase,
   AddParticipantUseCase,
   RecordFlightUseCase,
   UpdateFlightUseCase,
@@ -16,6 +17,7 @@ import { TOURNAMENT_REPOSITORY } from './domain/tournament.repository';
   controllers: [TournamentsController],
   providers: [
     CreateTournamentUseCase,
+    UpdateTournamentUseCase,
     AddParticipantUseCase,
     RecordFlightUseCase,
     UpdateFlightUseCase,

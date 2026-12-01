@@ -18,6 +18,12 @@ export const CreateTournamentSchema = z.object({
 });
 export type CreateTournamentDto = z.infer<typeof CreateTournamentSchema>;
 
+// All fields optional — the organizer may change any subset. Schedule-affecting
+// fields (num_days/schedule_type/fly_time/start_date) are only honored before
+// the tournament has started (enforced in the use case).
+export const UpdateTournamentSchema = CreateTournamentSchema.partial();
+export type UpdateTournamentDto = z.infer<typeof UpdateTournamentSchema>;
+
 export const AddParticipantSchema = z.object({
   name: z.string().min(1).max(80),
   photo_url: z.string().url().optional(),

@@ -1,5 +1,6 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -323,8 +324,9 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                                 child: ClipOval(
                                   child: winner != null && winner.photoUrl != null
                                       ? Image.network(
-                                          winner.photoUrl!,
+                                          AppEnv.resolveMediaUrl(winner.photoUrl)!,
                                           fit: BoxFit.cover,
+                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
                                         )
                                       : Container(
                                           decoration: const BoxDecoration(

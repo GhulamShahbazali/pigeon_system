@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -31,7 +32,8 @@ class TournamentDetailScreen extends StatefulWidget {
   State<TournamentDetailScreen> createState() => _TournamentDetailScreenState();
 }
 
-class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
+class _TournamentDetailScreenState extends State<TournamentDetailScreen>
+    with WidgetsBindingObserver {
   int _activeSegment = 0; // 0 = Standings, 1 = Participants, 2 = Rules
   int _selectedDayIndex = 0;
 
@@ -45,16 +47,48 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
   int _likeCount = 0;
 
   final TournamentsRepository _repository = sl<TournamentsRepository>();
+  final SocketService _socket = sl<SocketService>();
+  bool _realtimeReady = false;
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
     _loadTournamentData();
+    _setupRealtime();
   }
 
-  Future<void> _loadTournamentData() async {
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    _socket.off('tournament.update');
+    _socket.unsubscribeTournament(widget.tournamentId);
+    super.dispose();
+  }
+
+  /// Live updates: when the organizer adds a participant or records a flight,
+  /// the backend pushes `tournament.update` to everyone viewing this tournament.
+  void _setupRealtime() {
+    if (_realtimeReady) return;
+    _realtimeReady = true;
+    _socket.subscribeTournament(widget.tournamentId);
+    _socket.onTournamentUpdate((_) {
+      if (mounted) _loadTournamentData(silent: true);
+    });
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Coming back from background (e.g. after tapping a push notification) —
+    // refetch so the list reflects anything that changed while away.
+    if (state == AppLifecycleState.resumed && mounted) {
+      _loadTournamentData(silent: true);
+    }
+  }
+
+  Future<void> _loadTournamentData({bool silent = false}) async {
     setState(() {
-      _isLoading = true;
+      if (!silent) _isLoading = true;
       _errorMessage = null;
     });
 
@@ -168,7 +202,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen> {
               left: 20,
               right: 20,
               top: 20,
-              bottom: MediaQuery.of(ctx).viewInsets.bottom + 20,
+              bottom: MediaQuery.of(ctx).viewInsets.bottom +
+                  MediaQuery.of(ctx).viewPadding.bottom +
+                  20,
             ),
             decoration: const BoxDecoration(
               color: AppColors.card,

@@ -47,6 +47,7 @@ export class AddParticipantUseCase {
     @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
     private readonly cache: CacheService,
     private readonly queue: QueueService,
+    private readonly emit: EmitService,
   ) {}
   async execute(
     actorId: string,
@@ -67,7 +68,14 @@ export class AddParticipantUseCase {
       );
     }
     const participant = await this.repo.addParticipant(input);
-    await this.cache.del(standingsKey(input.tournamentId)); // new participant appears in standings
+    // Recompute standings so viewers in the room see the new participant live,
+    // and refresh the cache (instead of just dropping it).
+    const standings = await this.repo.standings(input.tournamentId);
+    await this.cache.set(standingsKey(input.tournamentId), standings, 20);
+    this.emit.toRoom(`tournament:${input.tournamentId}`, 'tournament.update', {
+      tournament_id: input.tournamentId,
+      standings,
+    });
 
     // Notify the organizer's followers AND everyone following this tournament.
     await this.queue.add(QUEUES.tournamentFanout, 'fanout', {

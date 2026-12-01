@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
@@ -119,7 +120,7 @@ class PostCard extends StatelessWidget {
           if (imageUrl != null && imageUrl!.isNotEmpty) ...[
             const SizedBox(height: 12),
             Image.network(
-              imageUrl!,
+              AppEnv.resolveMediaUrl(imageUrl)!,
               height: 210,
               width: double.infinity,
               fit: BoxFit.cover,

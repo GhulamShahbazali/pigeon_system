@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/widgets/pigeon_watermark.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_state.dart';
 
@@ -79,9 +80,9 @@ class _SplashScreenState extends State<SplashScreen> {
                       ),
                     ),
                     child: const Center(
-                      child: Icon(
-                        Icons.flight_takeoff_rounded,
-                        size: 46,
+                      child: PigeonWatermark(
+                        width: 50,
+                        height: 50,
                         color: Colors.white,
                       ),
                     ),

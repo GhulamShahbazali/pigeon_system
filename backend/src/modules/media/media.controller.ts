@@ -2,7 +2,6 @@ import {
   BadRequestException,
   Controller,
   Post,
-  Req,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
@@ -54,16 +53,15 @@ export class MediaController {
   upload(
     @CurrentUser() _user: AuthUser,
     @UploadedFile() file: UploadedFileLike | undefined,
-    @Req() req: { protocol: string; get(name: string): string | undefined },
   ) {
     if (!file) throw new BadRequestException('No file uploaded');
     const kind = kindFromMime(file.mimetype);
     if (!kind) throw new BadRequestException('Unsupported media type');
-    // Absolute URL so the mobile client can load it directly and the message
-    // schema's url() validation passes. Host comes from the request (LAN IP in dev,
-    // public host behind the proxy in prod — trust proxy is enabled).
-    const base = process.env.PUBLIC_BASE_URL?.replace(/\/$/, '') || `${req.protocol}://${req.get('host')}`;
-    const url = `${base}${UPLOADS_ROUTE}/${CHAT_MEDIA_SUBDIR}/${file.filename}`;
+    // Return a RELATIVE path (no host). The client resolves it against the
+    // current backend origin (see AppEnv.resolveMediaUrl in the mobile app), so
+    // media never breaks when the server IP/host changes — unlike a baked-in
+    // absolute URL, which goes stale the moment the host moves.
+    const url = `${UPLOADS_ROUTE}/${CHAT_MEDIA_SUBDIR}/${file.filename}`;
     return { data: { url, kind, size: file.size } };
   }
 }

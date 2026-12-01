@@ -7,6 +7,9 @@ import '../../../../core/widgets/app_button.dart';
 
 import 'dart:io';
 import '../../../../core/widgets/image_picker_helper.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/result/result.dart';
+import '../../data/tournaments_repository.dart';
 
 class CreateTournamentScreen extends StatefulWidget {
   final bool isEditing;
@@ -43,6 +46,8 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
   late int _days;
   late int _pigeons;
   late int _scheduleIndex; // 0 = Every day, 1 = Alternate days
+  bool _isCreating = false;
+  final TournamentsRepository _tournamentsRepo = sl<TournamentsRepository>();
 
   late final TextEditingController _titleController;
   late final TextEditingController _rulesController;
@@ -63,8 +68,8 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
   @override
   void initState() {
     super.initState();
-    _days = widget.initialDays ?? 3;
-    _pigeons = widget.initialPigeons ?? 20;
+    _days = widget.initialDays ?? 1;
+    _pigeons = widget.initialPigeons ?? 7;
     _scheduleIndex = widget.initialScheduleIndex ?? 1;
     _titleController = TextEditingController(text: widget.initialTitle ?? '');
     _rulesController = TextEditingController(text: widget.initialRules ?? '');
@@ -128,6 +133,88 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     }
   }
 
+  Future<void> _handleCreate() async {
+    if (widget.isEditing) {
+      Navigator.of(context).pop();
+      return;
+    }
+
+    final title = _titleController.text.trim();
+    if (title.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Please enter tournament title')),
+      );
+      return;
+    }
+
+    final flyHour = _flyTime.hour.toString().padLeft(2, '0');
+    final flyMin = _flyTime.minute.toString().padLeft(2, '0');
+    final endHour = _endTime.hour.toString().padLeft(2, '0');
+    final endMin = _endTime.minute.toString().padLeft(2, '0');
+    final startYear = _startDate.year.toString();
+    final startMonth = _startDate.month.toString().padLeft(2, '0');
+    final startDay = _startDate.day.toString().padLeft(2, '0');
+
+    final payload = <String, dynamic>{
+      'title': title,
+      'num_days': _days,
+      'pigeon_count': _pigeons,
+      'schedule_type': _scheduleIndex == 0 ? 'every_day' : 'alternate_days',
+      'fly_time': '$flyHour:$flyMin',
+      'end_time': '$endHour:$endMin',
+      'start_date': '$startYear-$startMonth-$startDay',
+    };
+
+    if (_rulesController.text.trim().isNotEmpty) {
+      payload['rules'] = _rulesController.text.trim();
+    }
+    if (_contactController.text.trim().isNotEmpty) {
+      payload['organizer_contact'] = _contactController.text.trim();
+    }
+
+    setState(() => _isCreating = true);
+
+    try {
+      final res = await _tournamentsRepo.createTournament(payload);
+      if (res is FailureResult<Map<String, dynamic>>) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(content: Text(res.message)),
+          );
+          setState(() => _isCreating = false);
+        }
+        return;
+      }
+
+      final data = (res as Success<Map<String, dynamic>>).data;
+      final createdId = (data['id'] ?? data['data']?['id'] ?? '').toString();
+
+      if (createdId.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Failed to retrieve created tournament ID')),
+          );
+          setState(() => _isCreating = false);
+        }
+        return;
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Tournament created! Now add participants.')),
+        );
+        context.pushReplacement('/tournaments/detail/$createdId?isOwner=true');
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Error: ${e.toString()}')),
+        );
+        setState(() => _isCreating = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -143,18 +230,19 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
         title: Text(widget.isEditing ? 'Edit Tournament' : 'New Tournament', style: AppTextStyles.h3),
         centerTitle: true,
         actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 20),
-            child: Center(
-              child: Text(
-                widget.isEditing ? 'Save' : '1 / 2',
-                style: AppTextStyles.caption.copyWith(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.brand,
+          if (widget.isEditing)
+            Padding(
+              padding: const EdgeInsets.only(right: 20),
+              child: Center(
+                child: Text(
+                  'Save',
+                  style: AppTextStyles.caption.copyWith(
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.brand,
+                  ),
                 ),
               ),
             ),
-          ),
         ],
       ),
       body: SafeArea(
@@ -435,50 +523,11 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
               child: AppButton(
-                text: widget.isEditing ? 'Save Changes' : 'Next: Add participants',
-                icon: widget.isEditing ? Icons.check_rounded : Icons.arrow_forward_ios_rounded,
+                text: widget.isEditing ? 'Save Changes' : 'Create tournament',
+                icon: widget.isEditing ? Icons.check_rounded : Icons.check_rounded,
+                isLoading: _isCreating,
                 isFullWidth: true,
-                onPressed: () {
-                  if (widget.isEditing) {
-                    Navigator.of(context).pop();
-                    return;
-                  }
-
-                  final title = _titleController.text.trim();
-                  if (title.isEmpty) {
-                    ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Please enter tournament title')),
-                    );
-                    return;
-                  }
-
-                  final flyHour = _flyTime.hour.toString().padLeft(2, '0');
-                  final flyMin = _flyTime.minute.toString().padLeft(2, '0');
-                  final endHour = _endTime.hour.toString().padLeft(2, '0');
-                  final endMin = _endTime.minute.toString().padLeft(2, '0');
-                  final startYear = _startDate.year.toString();
-                  final startMonth = _startDate.month.toString().padLeft(2, '0');
-                  final startDay = _startDate.day.toString().padLeft(2, '0');
-
-                  final payload = <String, dynamic>{
-                    'title': title,
-                    'num_days': _days,
-                    'pigeon_count': _pigeons,
-                    'schedule_type': _scheduleIndex == 0 ? 'every_day' : 'alternate_days',
-                    'fly_time': '$flyHour:$flyMin',
-                    'end_time': '$endHour:$endMin',
-                    'start_date': '$startYear-$startMonth-$startDay',
-                  };
-
-                  if (_rulesController.text.trim().isNotEmpty) {
-                    payload['rules'] = _rulesController.text.trim();
-                  }
-                  if (_contactController.text.trim().isNotEmpty) {
-                    payload['organizer_contact'] = _contactController.text.trim();
-                  }
-
-                  context.push('/tournaments/participants', extra: payload);
-                },
+                onPressed: _isCreating ? null : _handleCreate,
               ),
             ),
           ],

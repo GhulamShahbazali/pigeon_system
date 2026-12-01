@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../config/env/app_env.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_shadows.dart';
 
@@ -21,7 +22,8 @@ class AppAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasImage = imageUrl != null && imageUrl!.trim().isNotEmpty;
+    final resolvedUrl = AppEnv.resolveMediaUrl(imageUrl);
+    final hasImage = resolvedUrl != null && resolvedUrl.trim().isNotEmpty;
     return Container(
       width: size,
       height: size,
@@ -36,7 +38,7 @@ class AppAvatar extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       child: hasImage
           ? Image.network(
-              imageUrl!,
+              resolvedUrl,
               width: size,
               height: size,
               fit: BoxFit.cover,

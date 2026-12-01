@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -180,7 +181,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                           ? Image.file(_profileImage!, fit: BoxFit.cover)
                           : (_existingPhotoUrl != null && _existingPhotoUrl!.trim().isNotEmpty)
                               ? Image.network(
-                                  _existingPhotoUrl!,
+                                  AppEnv.resolveMediaUrl(_existingPhotoUrl)!,
                                   fit: BoxFit.cover,
                                   errorBuilder: (_, __, ___) => _avatarInitial(),
                                 )

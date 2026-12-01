@@ -40,6 +40,8 @@ One tick every `tick_interval_sec`, reads `bot_config` **live** each tick. Compu
 
 Credit "jars" are capped small so a drought never banks into a burst. The engine never throws out of a tick (`safeTick`).
 
+**Tournament/record pacing (time-based, not per-tick odds):** these rare events are gated by a Redis "last created" stamp — one is created once `86400 / per_day` seconds have passed since the last. This is **catch-up**: if due when the engine starts, it fires on the next tick, so tournaments and live records appear reliably even when the scheduler runs only intermittently (dev). Per-tick probability was dropped because it needs ~24/7 running to ever hit a 12–20/day event, so in short runs posts (high rate) appeared but tournaments/records never did.
+
 ### Content provider
 Captions are **pigeon-only** and **multilingual** (English · Urdu script · Urdu roman · Arabic), each with its own topic/"title" so no two read alike, covering **medicine** (named meds — Ronidazole/canker, Ivermectin/worms, Tylosin+Doxycycline/respiratory, ESB3/coccidiosis, electrolytes, multivitamins), **feed**, **health**, **racing**, **breeding**, and **desi / high-flyer / low-flyer** kabootar baazi. `pickPost()` avoids repeating the last several captions (no "same message twice"). Post images are a **curated, visually-verified pigeon photo pool** on the Unsplash CDN (the old LoremFlickr source was dropped — it now returns HTTP 401); **~70%** of posts carry a photo, **~30%** are text-only. `backfill-images.ts` + `liveness-burst.ts` seed/repair existing content.
 

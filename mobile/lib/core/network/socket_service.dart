@@ -34,6 +34,8 @@ class SocketService {
       _socket?.emit('post.counts.subscribe', {'post_id': postId});
   void subscribeTournament(String id) =>
       _socket?.emit('tournament.subscribe', {'tournament_id': id});
+  void unsubscribeTournament(String id) =>
+      _socket?.emit('tournament.unsubscribe', {'tournament_id': id});
   void subscribeChat(String conversationId) =>
       _socket?.emit('chat.subscribe', {'conversation_id': conversationId});
   void unsubscribeChat(String conversationId) =>

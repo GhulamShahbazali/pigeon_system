@@ -10,7 +10,15 @@ const SendSchema = z
     conversation_id: z.string().uuid().optional(),
     type: z.enum(['text', 'voice', 'image', 'video']),
     body: z.string().max(5000).optional(),
-    media_url: z.string().url().optional(),
+    // Accept a relative upload path ("/uploads/…") or an absolute URL. The
+    // media endpoint now returns relative paths; older clients may still send
+    // absolute ones.
+    media_url: z
+      .string()
+      .refine((v) => v.startsWith('/uploads/') || /^https?:\/\//.test(v), {
+        message: 'media_url must be an upload path or URL',
+      })
+      .optional(),
     media_duration_seconds: z.number().int().positive().max(3600).optional(),
   })
   .refine((v) => v.to_user_id || v.conversation_id, { message: 'to_user_id or conversation_id required' })

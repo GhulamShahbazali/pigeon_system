@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/local_storage/secure_storage_service.dart';
 import '../../../../core/network/socket_service.dart';
@@ -626,10 +627,11 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 
   Widget _buildMessageContent(MessageModel msg, bool isMe) {
+    final mediaUrl = AppEnv.resolveMediaUrl(msg.media?.url) ?? '';
     switch (msg.type) {
       case 'voice':
         return VoiceBubble(
-          url: msg.media?.url ?? '',
+          url: mediaUrl,
           durationSeconds: msg.media?.durationSeconds,
           isMe: isMe,
         );
@@ -637,7 +639,7 @@ class _ChatScreenState extends State<ChatScreen> {
         return ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: Image.network(
-            msg.media?.url ?? '',
+            mediaUrl,
             width: 200,
             fit: BoxFit.cover,
             loadingBuilder: (c, w, p) => p == null
@@ -651,7 +653,7 @@ class _ChatScreenState extends State<ChatScreen> {
           ),
         );
       case 'video':
-        final url = msg.media?.url ?? '';
+        final url = mediaUrl;
         return GestureDetector(
           onTap: url.isEmpty
               ? null

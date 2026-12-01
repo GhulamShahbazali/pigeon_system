@@ -15,13 +15,18 @@ const TITLES: Record<string, string> = {
   message_request: 'Message request',
 };
 
-/** "2026-10-29T13:05:00.000Z" → "13:05" (UTC HH:MM); null-safe. */
-function hhmm(iso?: string): string | null {
+/** "2026-10-29T13:05:00.000Z" → "06:05 PM" in the given timezone; null-safe.
+ *  Defaults to Asia/Karachi so the landing time matches what the app shows. */
+function hhmm(iso?: string, tz = 'Asia/Karachi'): string | null {
   if (!iso) return null;
   const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? null
-    : `${String(d.getUTCHours()).padStart(2, '0')}:${String(d.getUTCMinutes()).padStart(2, '0')}`;
+  if (Number.isNaN(d.getTime())) return null;
+  return new Intl.DateTimeFormat('en-US', {
+    timeZone: tz,
+    hour: '2-digit',
+    minute: '2-digit',
+    hour12: true,
+  }).format(d);
 }
 
 function quote(s?: string | null): string | null {
@@ -116,7 +121,7 @@ export class PushSendProcessor {
       case 'tournament_day_results': {
         const name = (d?.participant_name as string | undefined) ?? 'A loft';
         const pigeon = d?.pigeon_name as string | undefined;
-        const at = hhmm(d?.landing_time as string | undefined);
+        const at = hhmm(d?.landing_time as string | undefined, d?.tz as string | undefined);
         const contact = d?.contact_no as string | undefined;
         const parts = [`${name}'s pigeon`];
         if (pigeon) parts.push(quote(pigeon)!);

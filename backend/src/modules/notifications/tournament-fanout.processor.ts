@@ -41,7 +41,10 @@ export class TournamentFanoutProcessor {
     const [orgFollowers, tourFollowers, tournament, participant] = await Promise.all([
       this.prisma.follow.findMany({ where: { followeeId: organizerId }, select: { followerId: true } }),
       this.prisma.tournamentFollow.findMany({ where: { tournamentId }, select: { userId: true } }),
-      this.prisma.tournament.findUnique({ where: { id: tournamentId }, select: { title: true } }),
+      this.prisma.tournament.findUnique({
+        where: { id: tournamentId },
+        select: { title: true, organizer: { select: { timezone: true } } },
+      }),
       participantId
         ? this.prisma.tournamentParticipant.findUnique({
             where: { id: participantId },
@@ -58,6 +61,9 @@ export class TournamentFanoutProcessor {
     if (type === 'tournament_day_results') {
       if (pigeonName) data.pigeon_name = pigeonName;
       if (landingTime) data.landing_time = landingTime;
+      // Organizer timezone so the push formats the landing time in LOCAL time
+      // (not UTC) — e.g. 12:33 PM PKT instead of 07:33 UTC.
+      data.tz = tournament?.organizer?.timezone ?? 'Asia/Karachi';
       const contact = participant?.contactNo ?? participant?.phone;
       if (contact) data.contact_no = contact;
     }

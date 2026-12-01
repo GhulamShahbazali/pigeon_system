@@ -116,11 +116,31 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
     return '${h}h ${m.toString().padLeft(2, '0')}m';
   }
 
+  /// Total flight time = SUM of each landed pigeon's duration. Computed locally
+  /// from the raw flight rows so it is correct even before the backend's own
+  /// aggregate catches up.
+  int _sumFlights(List? flights) {
+    if (flights == null) return 0;
+    var total = 0;
+    for (final f in flights) {
+      total += ((f as Map)['duration_seconds'] as num?)?.toInt() ?? 0;
+    }
+    return total;
+  }
+
+  int get _overallTotalSeconds {
+    var total = 0;
+    for (final d in _days) {
+      total += _sumFlights((d as Map)['flights'] as List?);
+    }
+    return total;
+  }
+
   ParticipantExportData _buildExportData(String name) {
     return ParticipantExportData(
       participantName: name,
       rank: widget.rank,
-      overallAvgSeconds: (_participant?['overall_avg_seconds'] as num?)?.toInt(),
+      overallAvgSeconds: _overallTotalSeconds,
       overallReturnedCount: (_participant?['overall_returned_count'] as num?)?.toInt() ?? 0,
       days: _days.map((d) {
         final flights = ((d['flights'] as List?) ?? []).map((f) {
@@ -133,7 +153,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         }).toList();
         return ExportDay(
           date: d['date']?.toString() ?? '',
-          avgSeconds: (d['avg_seconds'] as num?)?.toInt(),
+          avgSeconds: _sumFlights(d['flights'] as List?),
           returnedCount: (d['returned_count'] as num?)?.toInt() ?? 0,
           flights: flights,
         );
@@ -692,7 +712,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
                       Text(
-                        _formatDuration(_participant?['overall_avg_seconds']),
+                        _formatDuration(_overallTotalSeconds),
                         style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand),
                       ),
                       Text('overall', style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontSize: 10)),
@@ -1028,7 +1048,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 children: [
                   Text('Day ${_selectedDay + 1} total', style: AppTextStyles.bodyBold),
                   Text(
-                    _formatDuration(currentDay?['avg_seconds']),
+                    _formatDuration(_sumFlights(currentDay?['flights'] as List?)),
                     style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand),
                   ),
                 ],
@@ -1056,7 +1076,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        _formatDuration(_participant?['overall_avg_seconds']),
+                        _formatDuration(_overallTotalSeconds),
                         style: AppTextStyles.h2.copyWith(color: Colors.white),
                       ),
                     ],

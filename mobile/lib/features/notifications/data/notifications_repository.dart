@@ -105,7 +105,7 @@ class NotificationModel {
       case 'tournament_day_results':
         return s.notifDayResults(participantName, pigeonName, _landingHhmm, entityTitle);
       case 'content_like':
-        return s.notifContentLike(who, entityType == 'record');
+        return s.notifContentLike(who, entityType);
       case 'record_live_started':
         return s.notifLiveNow(who);
       case 'message_request':

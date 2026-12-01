@@ -70,6 +70,9 @@ dependencies:
   excel: ^4.0.6
   pdf: ^3.11.1
   firebase_messaging: ^15.2.10
+  # Foreground heads-up popups (FCM in foreground never auto-shows a system
+  # notification — we render one via this plugin on a high-importance channel).
+  flutter_local_notifications: ^17.2.3
 
 dev_dependencies:
   flutter_test:

@@ -128,8 +128,15 @@ export class PushSendProcessor {
       }
       case 'post_created':
         return `${who} shared a new post`;
-      case 'content_like':
-        return `${who} liked your ${n.entityType === 'record' ? 'record' : 'post'}`;
+      case 'content_like': {
+        const target =
+          n.entityType === 'record'
+            ? 'record'
+            : n.entityType === 'tournament'
+              ? 'tournament'
+              : 'post';
+        return `${who} liked your ${target}`;
+      }
       case 'record_live_started':
         return `${who} is flying live now`;
       case 'new_follower':

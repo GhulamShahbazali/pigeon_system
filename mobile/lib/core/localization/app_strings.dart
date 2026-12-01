@@ -155,10 +155,12 @@ class AppStrings {
     );
   }
 
-  String notifContentLike(String who, bool isRecord) {
-    final what = isRecord
+  String notifContentLike(String who, String? entityType) {
+    final what = entityType == 'record'
         ? _t('record', 'ریکارڈ', 'रिकॉर्ड', 'سجلّك')
-        : _t('post', 'پوسٹ', 'पोस्ट', 'منشورك');
+        : entityType == 'tournament'
+            ? _t('tournament', 'ٹورنامنٹ', 'टूर्नामेंट', 'بطولتك')
+            : _t('post', 'پوسٹ', 'पोस्ट', 'منشورك');
     return _t('$who liked your $what', '$who نے آپ کے $what کو پسند کیا', '$who ने आपके $what को पसंद किया', 'أعجب $who بـ$what');
   }
 

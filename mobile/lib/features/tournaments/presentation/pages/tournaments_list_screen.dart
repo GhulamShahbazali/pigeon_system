@@ -261,6 +261,12 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
             isCompleted: item.status == 'completed',
             avatarUrl: item.organizer?.photoUrl,
             coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
+            onOrganizerTap: () {
+              final oid = item.organizer?.id;
+              if (oid != null && oid.isNotEmpty) {
+                context.push('/user/$oid?name=${Uri.encodeComponent(item.organizer?.displayName ?? '')}');
+              }
+            },
             onTap: () {
               Navigator.of(context).push(
                 MaterialPageRoute(

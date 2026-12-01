@@ -349,7 +349,14 @@ class _HomeScreenState extends State<HomeScreen> {
                     likes: _tournaments.first.likeCount,
                     views: _tournaments.first.viewCount.toString(),
                     isLive: _tournaments.first.isLive,
+                    avatarUrl: _tournaments.first.organizer?.photoUrl,
                     coverGradient: AppColors.duskMesh,
+                    onOrganizerTap: () {
+                      final oid = _tournaments.first.organizer?.id;
+                      if (oid != null && oid.isNotEmpty) {
+                        context.push('/user/$oid?name=${Uri.encodeComponent(_tournaments.first.organizer?.displayName ?? '')}');
+                      }
+                    },
                     onTap: () {
                       Navigator.of(context).push(
                         MaterialPageRoute(

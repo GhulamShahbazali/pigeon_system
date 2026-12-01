@@ -21,6 +21,7 @@ class TournamentCard extends StatelessWidget {
   final String? avatarUrl;
   final Gradient coverGradient;
   final VoidCallback onTap;
+  final VoidCallback? onOrganizerTap;
 
   const TournamentCard({
     super.key,
@@ -38,6 +39,7 @@ class TournamentCard extends StatelessWidget {
     this.avatarUrl,
     this.coverGradient = AppColors.duskMesh,
     required this.onTap,
+    this.onOrganizerTap,
   });
 
   @override
@@ -198,10 +200,14 @@ class TournamentCard extends StatelessWidget {
                         ],
                         const Icon(Icons.share_outlined, size: 17, color: AppColors.sub),
                         const SizedBox(width: 14),
-                        AppAvatar(
-                          text: organizer,
-                          imageUrl: avatarUrl,
-                          size: 26,
+                        GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: onOrganizerTap,
+                          child: AppAvatar(
+                            text: organizer,
+                            imageUrl: avatarUrl,
+                            size: 26,
+                          ),
                         ),
                       ],
                     ),

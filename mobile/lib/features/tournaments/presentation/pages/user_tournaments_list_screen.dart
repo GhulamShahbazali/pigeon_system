@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -96,6 +97,12 @@ class _UserTournamentsListScreenState extends State<UserTournamentsListScreen> {
           isLive: t.isLive,
           isCompleted: t.status == 'completed',
           coverGradient: i % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
+          onOrganizerTap: () {
+            final oid = t.organizer?.id;
+            if (oid != null && oid.isNotEmpty) {
+              context.push('/user/$oid?name=${Uri.encodeComponent(t.organizer?.displayName ?? '')}');
+            }
+          },
           onTap: () => Navigator.of(context).push(
             MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: t.id)),
           ),

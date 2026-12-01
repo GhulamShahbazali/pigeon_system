@@ -497,7 +497,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: Text('Delete Landing?', style: AppTextStyles.h4),
         content: Text(
-          'Are you sure you want to delete landing record for "$name"? The averages will be automatically recalculated.',
+          'Are you sure you want to delete landing record for "$name"? The totals will be automatically recalculated.',
           style: AppTextStyles.body,
         ),
         actions: [
@@ -602,7 +602,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
               TournamentShareDialog.show(
                 context,
                 title: "Share $pName's record",
-                subtitle: 'Day-by-day landings & averages · exported professionally',
+                subtitle: 'Day-by-day landings & totals · exported professionally',
                 isParticipant: true,
                 exportData: _buildExportData(pName),
               );
@@ -1026,7 +1026,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Day ${_selectedDay + 1} total average', style: AppTextStyles.bodyBold),
+                  Text('Day ${_selectedDay + 1} total', style: AppTextStyles.bodyBold),
                   Text(
                     _formatDuration(currentDay?['avg_seconds']),
                     style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand),
@@ -1051,7 +1051,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Overall average · all days',
+                        'Overall total · all days',
                         style: AppTextStyles.caption.copyWith(color: AppColors.white90, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),

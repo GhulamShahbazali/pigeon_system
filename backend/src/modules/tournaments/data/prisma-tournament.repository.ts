@@ -469,9 +469,12 @@ export class PrismaTournamentRepository implements ITournamentRepository {
 
   /** Recompute day stats + participant overall + positions + tournament overall. */
   private async recompute(tx: any, tournamentId: string, participantId: string, dayId: string) {
+    // Scoring is the TOTAL flight time of all landed birds (sum of durations),
+    // not the mean — the flyer with the most accumulated hours ranks highest.
+    // (Column names keep the historical *Avg* spelling but now hold sums.)
     const dayAgg = await tx.pigeonFlight.aggregate({
       where: { participantId, dayId },
-      _avg: { durationSeconds: true },
+      _sum: { durationSeconds: true },
       _count: { _all: true },
     });
     await tx.participantDayStats.upsert({
@@ -479,26 +482,24 @@ export class PrismaTournamentRepository implements ITournamentRepository {
       create: {
         participantId,
         dayId,
-        avgSeconds: dayAgg._avg.durationSeconds ? Math.round(dayAgg._avg.durationSeconds) : null,
+        avgSeconds: dayAgg._sum.durationSeconds ?? null,
         returnedCount: dayAgg._count._all,
       },
       update: {
-        avgSeconds: dayAgg._avg.durationSeconds ? Math.round(dayAgg._avg.durationSeconds) : null,
+        avgSeconds: dayAgg._sum.durationSeconds ?? null,
         returnedCount: dayAgg._count._all,
       },
     });
 
     const overall = await tx.pigeonFlight.aggregate({
       where: { participantId },
-      _avg: { durationSeconds: true },
+      _sum: { durationSeconds: true },
       _count: { _all: true },
     });
     await tx.tournamentParticipant.update({
       where: { id: participantId },
       data: {
-        overallAvgSeconds: overall._avg.durationSeconds
-          ? Math.round(overall._avg.durationSeconds)
-          : null,
+        overallAvgSeconds: overall._sum.durationSeconds ?? null,
         overallReturnedCount: overall._count._all,
       },
     });
@@ -523,12 +524,12 @@ export class PrismaTournamentRepository implements ITournamentRepository {
 
     const tAgg = await tx.pigeonFlight.aggregate({
       where: { tournamentId },
-      _avg: { durationSeconds: true },
+      _sum: { durationSeconds: true },
     });
     await tx.tournament.update({
       where: { id: tournamentId },
       data: {
-        overallAvgSeconds: tAgg._avg.durationSeconds ? Math.round(tAgg._avg.durationSeconds) : null,
+        overallAvgSeconds: tAgg._sum.durationSeconds ?? null,
       },
     });
   }
@@ -536,7 +537,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
   standings(tournamentId: string): Promise<any[]> {
     return this.prisma.tournamentParticipant.findMany({
       where: { tournamentId, deletedAt: null },
-      orderBy: [{ overallAvgSeconds: 'desc' }, { name: 'asc' }],
+      orderBy: [{ overallAvgSeconds: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
     });
   }
 

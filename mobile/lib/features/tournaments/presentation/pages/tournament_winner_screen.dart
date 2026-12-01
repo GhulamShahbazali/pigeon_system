@@ -423,7 +423,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'OVERALL AVERAGE',
+                                'OVERALL TOTAL',
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.65),
                                   fontSize: 10,

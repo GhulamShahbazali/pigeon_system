@@ -867,10 +867,10 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
               Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('OVERALL TOURNAMENT AVERAGE',
+                  Text('OVERALL TOURNAMENT TOTAL',
                       style: AppTextStyles.overline.copyWith(color: AppColors.white70)),
                   const SizedBox(height: 4),
-                  Text('Calculated over returned birds',
+                  Text('Total flight time of all returned birds',
                       style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
                 ],
               ),
@@ -988,7 +988,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
           Text(
             t.rules?.isNotEmpty == true
                 ? t.rules!
-                : '1. All pigeons must be released at the official fly time.\n2. Only pigeons returning before sunset will be counted.\n3. The participant with highest flight average duration wins.',
+                : '1. All pigeons must be released at the official fly time.\n2. Only pigeons returning before sunset will be counted.\n3. The participant with the highest total flight time wins.',
             style: AppTextStyles.body.copyWith(height: 1.5),
           ),
         ],

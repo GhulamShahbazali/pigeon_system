@@ -56,10 +56,10 @@ class RecordExporter {
   static String buildText(ParticipantExportData d) {
     final b = StringBuffer();
     b.writeln('🕊️ ${d.participantName} — Race Record');
-    b.writeln('Rank #${d.rank} · ${d.overallReturnedCount} landed · Overall avg ${_dur(d.overallAvgSeconds)}');
+    b.writeln('Rank #${d.rank} · ${d.overallReturnedCount} landed · Overall total ${_dur(d.overallAvgSeconds)}');
     b.writeln('');
     for (final day in d.days) {
-      b.writeln('📅 ${day.date} — ${day.returnedCount} landed · avg ${_dur(day.avgSeconds)}');
+      b.writeln('📅 ${day.date} — ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}');
       for (final f in day.flights) {
         b.writeln('   • ${f.pigeonName} — landed ${f.landingLabel} · ${_dur(f.durationSeconds)}');
       }
@@ -79,10 +79,10 @@ class RecordExporter {
   static Future<void> shareExcel(ParticipantExportData d) async {
     final excel = xls.Excel.createExcel();
     final sheet = excel[excel.getDefaultSheet() ?? 'Record'];
-    sheet.appendRow([xls.TextCellValue('${d.participantName} — Rank #${d.rank} · Overall avg ${_dur(d.overallAvgSeconds)}')]);
+    sheet.appendRow([xls.TextCellValue('${d.participantName} — Rank #${d.rank} · Overall total ${_dur(d.overallAvgSeconds)}')]);
     sheet.appendRow([xls.TextCellValue('')]);
     for (final day in d.days) {
-      sheet.appendRow([xls.TextCellValue('Day ${day.date} — ${day.returnedCount} landed · avg ${_dur(day.avgSeconds)}')]);
+      sheet.appendRow([xls.TextCellValue('Day ${day.date} — ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}')]);
       sheet.appendRow([xls.TextCellValue('Pigeon'), xls.TextCellValue('Landing'), xls.TextCellValue('Duration')]);
       for (final f in day.flights) {
         sheet.appendRow([
@@ -111,7 +111,7 @@ class RecordExporter {
           pw.SizedBox(height: 12),
           for (final day in d.days) ...[
             pw.SizedBox(height: 8),
-            pw.Text('Day ${day.date}  —  ${day.returnedCount} landed · avg ${_dur(day.avgSeconds)}',
+            pw.Text('Day ${day.date}  —  ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}',
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             pw.TableHelper.fromTextArray(
@@ -136,10 +136,10 @@ class RecordExporter {
     const w = 1080.0;
     final lines = <String>[
       'Rank #${d.rank}  ·  ${d.overallReturnedCount} landed',
-      'Overall average   ${_dur(d.overallAvgSeconds)}',
+      'Overall total   ${_dur(d.overallAvgSeconds)}',
       '',
       ...d.days.expand((day) => [
-            '${day.date} — avg ${_dur(day.avgSeconds)}',
+            '${day.date} — total ${_dur(day.avgSeconds)}',
             ...day.flights.take(8).map((f) => '   ${f.pigeonName}   ${f.landingLabel}   ${_dur(f.durationSeconds)}'),
           ]),
     ];

@@ -42,6 +42,7 @@ export class DmPushProcessor {
       {
         type: 'message',
         conversation_id: msg.conversationId,
+        message_id: job.data.messageId,
         sender_id: msg.senderId,
         sender_name: senderName,
       },

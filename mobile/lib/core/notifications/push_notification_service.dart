@@ -1,8 +1,11 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:dio/dio.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
 import '../network/api_client.dart';
 import '../local_storage/secure_storage_service.dart';
@@ -11,7 +14,13 @@ import '../../app/router/app_router.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
-  // Handles background push notification when the app is terminated or in the background
+  // Runs in a background isolate when the app is backgrounded or killed. The
+  // push reaching the device IS the delivery — acknowledge it so the sender's
+  // tick turns double-grey even though no UI is running.
+  try {
+    await Firebase.initializeApp();
+  } catch (_) {}
+  await PushNotificationService.markDeliveredFromPush(message.data);
 }
 
 class PushNotificationService {
@@ -84,6 +93,8 @@ class PushNotificationService {
         final title = message.notification?.title ?? message.data['title'] ?? 'PigeonFly';
         final body = message.notification?.body ?? message.data['body'] ?? '';
         _showLocalNotification(title, body, message.data);
+        // The push arrived while we're in the foreground → mark it delivered too.
+        markDeliveredFromPush(message.data);
       });
 
       // App brought to foreground by tapping a notification (background state).
@@ -166,6 +177,35 @@ class PushNotificationService {
       details,
       payload: data == null ? null : jsonEncode(data),
     );
+  }
+
+  /// Acknowledges delivery of a chat-message push by hitting the `delivered`
+  /// endpoint directly (works from a background isolate — no DI needed). Reads
+  /// the saved JWT straight from secure storage and posts with Dio.
+  static Future<void> markDeliveredFromPush(Map<String, dynamic> data) async {
+    try {
+      if (data['type']?.toString() != 'message') return;
+      final convId = data['conversation_id']?.toString() ?? '';
+      final msgId = data['message_id']?.toString() ?? '';
+      if (convId.isEmpty || msgId.isEmpty) return;
+
+      const storage = FlutterSecureStorage(
+        aOptions: AndroidOptions(encryptedSharedPreferences: true, resetOnError: true),
+        iOptions: IOSOptions(accessibility: KeychainAccessibility.first_unlock),
+      );
+      final token = await storage.read(key: 'pigeonfly_session_jwt');
+      if (token == null || token.isEmpty) return;
+
+      final dio = Dio(BaseOptions(
+        baseUrl: AppEnv.baseUrl,
+        headers: {'Authorization': 'Bearer $token'},
+        connectTimeout: const Duration(seconds: 10),
+        receiveTimeout: const Duration(seconds: 10),
+      ));
+      await dio.post('/conversations/$convId/delivered', data: {'up_to_message_id': msgId});
+    } catch (_) {
+      // Best-effort; never let a delivery ack crash the push pipeline.
+    }
   }
 
   /// Retrieves the device FCM registration token safely.

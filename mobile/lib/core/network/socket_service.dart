@@ -50,6 +50,10 @@ class SocketService {
       _socket?.on('notification.new', cb);
   void onMessageNew(void Function(dynamic data) cb) =>
       _socket?.on('message.new', cb);
+  // App-wide incoming event (recipient's user room) for delivery receipts —
+  // separate from 'message.new' so the chat screen's off() can't clear it.
+  void onMessageIncoming(void Function(dynamic data) cb) =>
+      _socket?.on('message.incoming', cb);
   void onChatRead(void Function(dynamic data) cb) =>
       _socket?.on('chat.read', cb);
   void onChatDelivered(void Function(dynamic data) cb) =>

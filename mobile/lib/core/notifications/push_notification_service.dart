@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -6,6 +7,7 @@ import 'package:permission_handler/permission_handler.dart';
 import '../network/api_client.dart';
 import '../local_storage/secure_storage_service.dart';
 import '../../config/env/app_env.dart';
+import '../../app/router/app_router.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -61,29 +63,90 @@ class PushNotificationService {
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(),
       );
-      await _localNotifications.initialize(initSettings);
+      await _localNotifications.initialize(
+        initSettings,
+        // Tap on the foreground heads-up we rendered → deep-link from its payload.
+        onDidReceiveNotificationResponse: (resp) {
+          final payload = resp.payload;
+          if (payload == null || payload.isEmpty) return;
+          try {
+            _handleNavigation(Map<String, dynamic>.from(jsonDecode(payload) as Map));
+          } catch (_) {}
+        },
+      );
       await _localNotifications
           .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
           ?.createNotificationChannel(_channel);
 
-      // Handle message when app is in foreground → show a real heads-up popup.
+      // Handle message when app is in foreground → show a real heads-up popup
+      // whose payload carries the deep-link data for when it's tapped.
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
         final title = message.notification?.title ?? message.data['title'] ?? 'PigeonFly';
         final body = message.notification?.body ?? message.data['body'] ?? '';
-        _showLocalNotification(title, body);
+        _showLocalNotification(title, body, message.data);
       });
 
-      // Handle message click when app is opened from notification
+      // App brought to foreground by tapping a notification (background state).
       FirebaseMessaging.onMessageOpenedApp.listen((RemoteMessage message) {
-        // App opened from notification
+        _handleNavigation(message.data);
       });
+
+      // App launched from a terminated (killed) state by tapping a notification.
+      final initial = await _messaging.getInitialMessage();
+      if (initial != null) {
+        // Defer until the first frame so the router/auth gate is ready.
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          Future.delayed(const Duration(milliseconds: 600), () {
+            _handleNavigation(initial.data);
+          });
+        });
+      }
     } catch (_) {
       // Running on environment without Play Services or web
     }
   }
 
+  /// Routes a tapped notification to the right screen using its FCM `data`.
+  /// Works for app-open, background and killed states.
+  static void _handleNavigation(Map<String, dynamic> data) {
+    try {
+      final type = data['type']?.toString() ?? '';
+      final entityType = data['entity_type']?.toString() ?? '';
+      final entityId = data['entity_id']?.toString() ?? '';
+
+      if (type == 'message') {
+        final convId = data['conversation_id']?.toString() ?? '';
+        final senderId = data['sender_id']?.toString() ?? '';
+        final name = data['sender_name']?.toString() ?? 'Chat';
+        final q = <String>[];
+        if (convId.isNotEmpty) q.add('conversationId=$convId');
+        if (senderId.isNotEmpty) q.add('otherUserId=$senderId');
+        final qs = q.isEmpty ? '' : '?${q.join('&')}';
+        appRouter.push('/messages/chat/${Uri.encodeComponent(name)}$qs');
+        return;
+      }
+      if (entityType == 'tournament' && entityId.isNotEmpty) {
+        appRouter.push('/tournaments/detail/$entityId');
+        return;
+      }
+      if ((entityType == 'user' || type == 'new_follower') && entityId.isNotEmpty) {
+        appRouter.push('/user/$entityId');
+        return;
+      }
+      // Anything else (post likes, etc.) → the notifications list.
+      appRouter.push('/notifications');
+    } catch (_) {
+      // Navigation best-effort; never crash on a tapped notification.
+    }
+  }
+
   /// Renders a heads-up system notification (used for foreground messages).
-  static Future<void> _showLocalNotification(String title, String body) async {
+  /// [data] is attached as the payload so a tap can deep-link to the right screen.
+  static Future<void> _showLocalNotification(
+    String title,
+    String body, [
+    Map<String, dynamic>? data,
+  ]) async {
     final androidDetails = AndroidNotificationDetails(
       _channel.id,
       _channel.name,
@@ -101,6 +164,7 @@ class PushNotificationService {
       title,
       body,
       details,
+      payload: data == null ? null : jsonEncode(data),
     );
   }
 

@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../core/di/injection_container.dart';
+import '../../core/network/socket_service.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_strings.dart';
+import '../../features/chat/data/chat_repository.dart';
 import '../bloc/navigation_bloc.dart';
 import '../bloc/navigation_event.dart';
 import '../bloc/navigation_state.dart';
@@ -13,8 +16,39 @@ import '../../features/tournaments/presentation/pages/tournaments_list_screen.da
 import '../../features/records/presentation/pages/records_list_screen.dart';
 import '../../features/settings/presentation/pages/profile_screen.dart';
 
-class MainShellPage extends StatelessWidget {
+class MainShellPage extends StatefulWidget {
   const MainShellPage({super.key});
+
+  @override
+  State<MainShellPage> createState() => _MainShellPageState();
+}
+
+class _MainShellPageState extends State<MainShellPage> {
+  final SocketService _socket = sl<SocketService>();
+  final ChatRepository _chatRepo = sl<ChatRepository>();
+
+  @override
+  void initState() {
+    super.initState();
+    // Delivery receipts: whenever a message lands in my inbox — even if I'm not
+    // viewing that chat — acknowledge delivery so the sender's tick turns
+    // double-grey. Uses the dedicated 'message.incoming' event so leaving a
+    // chat (which off()s 'message.new') never clears this listener.
+    _socket.onMessageIncoming((data) {
+      if (data is! Map) return;
+      final convId = data['conversation_id']?.toString();
+      final msgId = data['id']?.toString();
+      if (convId != null && convId.isNotEmpty && msgId != null && msgId.isNotEmpty) {
+        _chatRepo.markDelivered(convId, msgId);
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    _socket.off('message.incoming');
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {

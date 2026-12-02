@@ -111,12 +111,24 @@ class _ChatScreenState extends State<ChatScreen> {
     if (id != null && mounted) setState(() => _otherDeliveredId = id);
   }
 
+  /// Add a message, or replace it if one with the same id is already present.
+  /// Prevents duplicates when the socket echo and the HTTP send-response race.
+  void _upsertMessage(MessageModel msg) {
+    final idx = _messages.indexWhere((m) => m.id == msg.id);
+    if (idx >= 0) {
+      _messages[idx] = msg;
+    } else {
+      _messages.add(msg);
+    }
+  }
+
   void _onIncoming(dynamic data) {
     if (data is! Map) return;
     if (data['conversation_id']?.toString() != _conversationId) return;
     final msg = MessageModel.fromJson(Map<String, dynamic>.from(data));
-    if (_messages.any((m) => m.id == msg.id)) return; // dedupe (e.g. my own echo)
-    setState(() => _messages.add(msg));
+    final alreadyHad = _messages.any((m) => m.id == msg.id);
+    setState(() => _upsertMessage(msg));
+    if (alreadyHad) return; // my own echo — nothing more to do
     _jumpToBottom();
     if (_conversationId != null) {
       _repo.markRead(_conversationId!, msg.id);
@@ -181,7 +193,7 @@ class _ChatScreenState extends State<ChatScreen> {
         _textController.clear();
         _adoptConversation(msg);
         setState(() {
-          _messages.add(msg);
+          _upsertMessage(msg); // socket echo may have already added it
           _sending = false;
         });
         _jumpToBottom();
@@ -221,7 +233,7 @@ class _ChatScreenState extends State<ChatScreen> {
       success: (msg) {
         _adoptConversation(msg);
         setState(() {
-          _messages.add(msg);
+          _upsertMessage(msg); // socket echo may have already added it
           _sending = false;
         });
         _jumpToBottom();
@@ -494,36 +506,65 @@ class _ChatScreenState extends State<ChatScreen> {
     final m = _recordElapsed.inMinutes;
     final s = (_recordElapsed.inSeconds % 60).toString().padLeft(2, '0');
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      padding: const EdgeInsets.fromLTRB(8, 6, 8, 8),
       decoration: const BoxDecoration(
         color: AppColors.card,
-        border: Border(top: BorderSide(color: AppColors.line)),
+        border: Border(top: BorderSide(color: AppColors.hair)),
       ),
-      child: Row(
-        children: [
-          IconButton(
-            icon: const Icon(Icons.delete_outline_rounded, color: AppColors.danger, size: 26),
-            onPressed: _cancelRecording,
-          ),
-          const SizedBox(width: 4),
-          const _PulsingDot(),
-          const SizedBox(width: 10),
-          Text('Recording  $m:$s', style: AppTextStyles.bodyBold.copyWith(color: AppColors.ink)),
-          const Spacer(),
-          GestureDetector(
-            onTap: _sending ? null : _stopAndSendRecording,
-            child: Container(
-              width: 46,
-              height: 46,
-              decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
-              child: _sending
-                  ? const Padding(
-                      padding: EdgeInsets.all(13),
-                      child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : const Icon(Icons.send_rounded, color: Colors.white, size: 21),
+      child: SafeArea(
+        top: false,
+        child: Row(
+          children: [
+            // Cancel the take.
+            GestureDetector(
+              onTap: _cancelRecording,
+              behavior: HitTestBehavior.opaque,
+              child: const Padding(
+                padding: EdgeInsets.all(10),
+                child: Icon(Icons.delete_outline_rounded, color: AppColors.danger, size: 26),
+              ),
             ),
-          ),
-        ],
+            // Live recording pill: pulsing mic · timer · animated waveform.
+            Expanded(
+              child: Container(
+                height: 48,
+                padding: const EdgeInsets.symmetric(horizontal: 16),
+                decoration: BoxDecoration(
+                  color: AppColors.danger50,
+                  borderRadius: BorderRadius.circular(26),
+                ),
+                child: Row(
+                  children: [
+                    const _PulsingMic(),
+                    const SizedBox(width: 12),
+                    SizedBox(
+                      width: 42,
+                      child: Text('$m:$s',
+                          style: AppTextStyles.bodyBold.copyWith(color: AppColors.danger)),
+                    ),
+                    const SizedBox(width: 6),
+                    const Expanded(child: _RecordingWave()),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 7),
+            // Send the take.
+            GestureDetector(
+              onTap: _sending ? null : _stopAndSendRecording,
+              child: Container(
+                width: 48,
+                height: 48,
+                decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
+                child: _sending
+                    ? const Padding(
+                        padding: EdgeInsets.all(14),
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                    : const Icon(Icons.send_rounded, color: Colors.white, size: 22),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -697,6 +738,86 @@ class _PulsingDotState extends State<_PulsingDot> with SingleTickerProviderState
         child: Container(width: 10, height: 10,
             decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle)),
       );
+}
+
+/// A softly pulsing red mic, shown while recording (WhatsApp-style).
+class _PulsingMic extends StatefulWidget {
+  const _PulsingMic();
+  @override
+  State<_PulsingMic> createState() => _PulsingMicState();
+}
+
+class _PulsingMicState extends State<_PulsingMic> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => FadeTransition(
+        opacity: Tween(begin: 0.4, end: 1.0).animate(_c),
+        child: const Icon(Icons.mic_rounded, color: AppColors.danger, size: 24),
+      );
+}
+
+/// An animated waveform that ripples while a voice note is being recorded.
+class _RecordingWave extends StatefulWidget {
+  const _RecordingWave();
+  @override
+  State<_RecordingWave> createState() => _RecordingWaveState();
+}
+
+class _RecordingWaveState extends State<_RecordingWave> with SingleTickerProviderStateMixin {
+  late final AnimationController _c =
+      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+        animation: _c,
+        builder: (context, _) => CustomPaint(
+          size: const Size(double.infinity, 24),
+          painter: _RecordingWavePainter(_c.value),
+        ),
+      );
+}
+
+class _RecordingWavePainter extends CustomPainter {
+  final double t;
+  _RecordingWavePainter(this.t);
+
+  // Triangle wave 0→1→0 (avoids a dart:math import).
+  static double _tri(double x) {
+    x = x - x.floorToDouble();
+    return x < 0.5 ? x * 2 : 2 - x * 2;
+  }
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    const barW = 2.5;
+    final n = (size.width / 6).floor().clamp(6, 40);
+    final gap = n > 1 ? (size.width - n * barW) / (n - 1) : 0.0;
+    final midY = size.height / 2;
+    final paint = Paint()
+      ..color = AppColors.danger.withValues(alpha: 0.55)
+      ..strokeWidth = barW
+      ..strokeCap = StrokeCap.round;
+    for (var i = 0; i < n; i++) {
+      final x = i * (barW + gap) + barW / 2;
+      final h = (0.3 + 0.7 * _tri(t + i * 0.08)) * (size.height - 4);
+      canvas.drawLine(Offset(x, midY - h / 2), Offset(x, midY + h / 2), paint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(_RecordingWavePainter old) => old.t != t;
 }
 
 class _AttachOption extends StatelessWidget {

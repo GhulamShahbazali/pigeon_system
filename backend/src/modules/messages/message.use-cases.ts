@@ -39,6 +39,11 @@ export class MessageUseCases {
     const payload = toMessage(message);
     this.emit.toRoom(`chat:${conversationId}`, 'message.new', payload);
     this.emit.toUser(recipientId, 'message.new', payload);
+    // Separate app-wide event so a global listener can mark the message
+    // delivered even when the recipient isn't viewing this chat (double-grey
+    // tick). Kept distinct from 'message.new' so the chat screen's off() on
+    // leaving a chat never removes this listener.
+    this.emit.toUser(recipientId, 'message.incoming', payload);
     if (isNewRequest) {
       this.emit.toUser(recipientId, 'message.request_new', {
         conversation_id: conversationId,
@@ -132,6 +137,16 @@ export class MessageUseCases {
       user_id: userId,
       last_read_message_id: uptoMessageId,
       last_read_at: new Date().toISOString(),
+    });
+  }
+
+  /// The recipient's device received a message (without necessarily opening the
+  /// chat) → mark delivered + tell the sender so their tick turns double-grey.
+  async delivered(conversationId: string, userId: string, uptoMessageId: string) {
+    await this.repo.markDelivered(conversationId, userId, uptoMessageId);
+    this.emit.toRoom(`chat:${conversationId}`, 'chat.delivered', {
+      user_id: userId,
+      last_delivered_message_id: uptoMessageId,
     });
   }
 

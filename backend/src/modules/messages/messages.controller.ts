@@ -83,6 +83,12 @@ export class MessagesController {
     return this.uc.read(id, u.id, b.up_to_message_id);
   }
 
+  @Post('conversations/:id/delivered')
+  @HttpCode(204)
+  delivered(@Param('id') id: string, @CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(ReadSchema)) b: any) {
+    return this.uc.delivered(id, u.id, b.up_to_message_id);
+  }
+
   @Delete('messages/:id')
   @HttpCode(204)
   async del(@Param('id') id: string, @CurrentUser() u: AuthUser, @Query('conversation_id') cid?: string) {

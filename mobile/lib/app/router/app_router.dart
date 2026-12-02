@@ -251,6 +251,9 @@ final GoRouter appRouter = GoRouter(
       path: '/messages/chat/:name',
       builder: (context, state) => ChatScreen(
         contactName: state.pathParameters['name'] ?? 'Ahmed Loft',
+        conversationId: state.uri.queryParameters['conversationId'],
+        otherUserId: state.uri.queryParameters['otherUserId'],
+        contactPhotoUrl: state.uri.queryParameters['photo'],
       ),
     ),
     GoRoute(

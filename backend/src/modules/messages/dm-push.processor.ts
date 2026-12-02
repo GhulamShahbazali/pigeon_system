@@ -17,19 +17,34 @@ export class DmPushProcessor {
     if (prefs && (!prefs.pushEnabled || !prefs.notifyMessages)) return;
 
     const [msg, devices] = await Promise.all([
-      this.prisma.message.findUnique({ where: { id: job.data.messageId }, select: { type: true, body: true } }),
+      this.prisma.message.findUnique({
+        where: { id: job.data.messageId },
+        select: { type: true, body: true, conversationId: true, senderId: true },
+      }),
       this.prisma.userDevice.findMany({
         where: { userId: job.data.recipientId, fcmToken: { not: null } },
         select: { fcmToken: true },
       }),
     ]);
     if (!msg) return;
+    const sender = await this.prisma.user.findUnique({
+      where: { id: msg.senderId },
+      select: { displayName: true },
+    });
+    const senderName = sender?.displayName ?? 'New message';
     const body = msg.type === 'text' ? (msg.body ?? 'New message') : `Sent a ${msg.type}`;
     await this.push.send(
       devices.map((d) => d.fcmToken!).filter(Boolean),
-      'New message',
+      // Title = sender's name so the heads-up reads like a chat (WhatsApp-style),
+      // and the data carries where to go when the notification is tapped.
+      senderName,
       body,
-      { type: 'message' },
+      {
+        type: 'message',
+        conversation_id: msg.conversationId,
+        sender_id: msg.senderId,
+        sender_name: senderName,
+      },
     );
   }
 }

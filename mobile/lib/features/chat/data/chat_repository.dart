@@ -158,4 +158,11 @@ class ChatRepository {
       data: {'up_to_message_id': uptoMessageId},
     );
   }
+
+  Future<Result<void>> markDelivered(String conversationId, String uptoMessageId) {
+    return _api.post<void>(
+      '/conversations/$conversationId/delivered',
+      data: {'up_to_message_id': uptoMessageId},
+    );
+  }
 }

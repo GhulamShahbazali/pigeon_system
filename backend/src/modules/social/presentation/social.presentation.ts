@@ -27,7 +27,7 @@ export function userCard(u: any) {
   };
 }
 
-export function profileResponse(v: any) {
+export function profileResponse(v: any, isOnline = false) {
   return {
     ...userCard(v.user),
     bio: v.user.bio,
@@ -40,5 +40,6 @@ export function profileResponse(v: any) {
     },
     is_following: v.isFollowing,
     is_blocked: v.isBlocked,
+    is_online: isOnline,
   };
 }

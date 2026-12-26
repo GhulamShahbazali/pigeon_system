@@ -27,7 +27,8 @@ Future<void> initDependencies() async {
 
   // 3. Auth (real Google sign-in -> Firebase -> backend session)
   sl.registerLazySingleton<AuthRepository>(
-      () => AuthRepository(sl<ApiClient>(), storageService));
+      () => AuthRepository(sl<ApiClient>(), storageService,
+          onSignedOut: () => sl<SocketService>().disconnect()));
 
   // 3b. Real-time socket (connect in background; reconnects on its own)
   final socket = SocketService(storageService);

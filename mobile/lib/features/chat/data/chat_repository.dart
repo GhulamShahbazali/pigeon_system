@@ -138,6 +138,7 @@ class ChatRepository {
     required String type,
     required String mediaUrl,
     int? durationSeconds,
+    List<double>? waveform,
   }) {
     return _api.post<MessageModel>(
       '/messages',
@@ -147,6 +148,7 @@ class ChatRepository {
         'type': type,
         'media_url': mediaUrl,
         if (durationSeconds != null) 'media_duration_seconds': durationSeconds,
+        if (waveform != null && waveform.isNotEmpty) 'media_waveform': waveform,
       },
       fromJson: (d) => MessageModel.fromJson(d as Map<String, dynamic>),
     );

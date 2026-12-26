@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../../shared/pipes/zod-validation.pipe';
+import { PresenceService } from '../../../shared/socket/presence.service';
 import { SocialUseCases } from '../domain/social.use-cases';
 import {
   UpdateProfileSchema,
@@ -16,7 +17,10 @@ function limitOf(v?: string): number {
 
 @Controller()
 export class SocialController {
-  constructor(private readonly social: SocialUseCases) {}
+  constructor(
+    private readonly social: SocialUseCases,
+    private readonly presence: PresenceService,
+  ) {}
 
   @Patch('me')
   async updateMe(
@@ -49,7 +53,8 @@ export class SocialController {
   async profile(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     const r = await this.social.profileById(id, u.id);
     if (!r.ok) throw r.error;
-    return profileResponse(r.value);
+    const online = r.value.isBlocked ? false : (await this.presence.visibleOnline([id])).has(id);
+    return profileResponse(r.value, online);
   }
 
   @Get('users/:id/followers')

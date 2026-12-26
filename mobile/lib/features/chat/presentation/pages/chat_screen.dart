@@ -10,6 +10,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/online_dot.dart';
 import '../../../../core/widgets/image_picker_helper.dart';
 import '../../data/chat_repository.dart';
 import '../../data/models/chat_models.dart';
@@ -64,16 +65,39 @@ class _ChatScreenState extends State<ChatScreen> {
   String? _recordPath;
   Duration _recordElapsed = Duration.zero;
   Timer? _recordTimer;
+  final List<double> _ampSamples = []; // mic levels of the whole take
+  late bool _online = widget.isOnline;
+  StreamSubscription<Amplitude>? _ampSub;
 
   @override
   void initState() {
     super.initState();
     _conversationId = widget.conversationId;
+    _socket.onPresenceUpdate(_onPresence);
+    _loadPresence();
     _textController.addListener(() {
       final has = _textController.text.trim().isNotEmpty;
       if (has != _hasText) setState(() => _hasText = has);
     });
     _bootstrap();
+  }
+
+  /// Not every entry point (profile, notification) knows the current status.
+  Future<void> _loadPresence() async {
+    final id = widget.otherUserId;
+    if (id == null || id.isEmpty) return;
+    final res = await _repo.getUser(id);
+    if (!mounted) return;
+    res.when(
+      success: (u) => setState(() => _online = u['is_online'] == true),
+      failure: (_, __) {},
+    );
+  }
+
+  void _onPresence(dynamic data) {
+    if (!mounted || data is! Map) return;
+    if (data['user_id']?.toString() != widget.otherUserId) return;
+    setState(() => _online = data['online'] == true);
   }
 
   Future<void> _bootstrap() async {
@@ -167,10 +191,12 @@ class _ChatScreenState extends State<ChatScreen> {
   @override
   void dispose() {
     if (_conversationId != null) _socket.unsubscribeChat(_conversationId!);
+    _socket.offPresenceUpdate(_onPresence);
     _socket.off('message.new');
     _socket.off('chat.read');
     _socket.off('chat.delivered');
     _recordTimer?.cancel();
+    _ampSub?.cancel();
     _recorder.dispose();
     _textController.dispose();
     _scroll.dispose();
@@ -212,7 +238,18 @@ class _ChatScreenState extends State<ChatScreen> {
     }
   }
 
-  Future<void> _sendMediaFile(String path, String type) async {
+  /// Squeeze the whole take into [bars] peaks — what the voice bubble draws.
+  static List<double> _peaks(List<double> levels, {int bars = 32}) {
+    if (levels.length <= bars) return List.of(levels);
+    return List.generate(bars, (i) {
+      final from = i * levels.length ~/ bars;
+      final to = (i + 1) * levels.length ~/ bars;
+      final peak = levels.sublist(from, to).reduce((a, b) => a > b ? a : b);
+      return double.parse(peak.toStringAsFixed(2));
+    });
+  }
+
+  Future<void> _sendMediaFile(String path, String type, {List<double>? waveform}) async {
     setState(() => _sending = true);
     final up = await _repo.uploadMedia(path);
     if (!mounted) return;
@@ -227,6 +264,7 @@ class _ChatScreenState extends State<ChatScreen> {
       type: type,
       mediaUrl: up.data.url,
       durationSeconds: type == 'voice' && _recordElapsed.inSeconds > 0 ? _recordElapsed.inSeconds : null,
+      waveform: waveform,
     );
     if (!mounted) return;
     res.when(
@@ -257,7 +295,18 @@ class _ChatScreenState extends State<ChatScreen> {
       await _recorder.start(const RecordConfig(encoder: AudioEncoder.aacLc), path: path);
       _recordPath = path;
       _recordElapsed = Duration.zero;
+      _ampSamples.clear();
       setState(() => _isRecording = true);
+      // Drive the recording waveform from the real mic level (WhatsApp-style).
+      _ampSub?.cancel();
+      _ampSub = _recorder
+          .onAmplitudeChanged(const Duration(milliseconds: 100))
+          .listen((amp) {
+        // current is dBFS (~ -45 quiet .. 0 loud) → normalize to 0..1.
+        final level = ((amp.current + 45) / 45).clamp(0.06, 1.0);
+        if (!mounted) return;
+        setState(() => _ampSamples.add(level));
+      });
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _recordElapsed += const Duration(seconds: 1));
       });
@@ -268,6 +317,8 @@ class _ChatScreenState extends State<ChatScreen> {
 
   Future<void> _cancelRecording() async {
     _recordTimer?.cancel();
+    _ampSub?.cancel();
+    _ampSub = null;
     try {
       await _recorder.stop();
     } catch (_) {}
@@ -275,11 +326,14 @@ class _ChatScreenState extends State<ChatScreen> {
       _isRecording = false;
       _recordPath = null;
       _recordElapsed = Duration.zero;
+      _ampSamples.clear();
     });
   }
 
   Future<void> _stopAndSendRecording() async {
     _recordTimer?.cancel();
+    _ampSub?.cancel();
+    _ampSub = null;
     String? path;
     try {
       path = await _recorder.stop();
@@ -292,7 +346,8 @@ class _ChatScreenState extends State<ChatScreen> {
       setState(() => _recordElapsed = Duration.zero);
       return;
     }
-    await _sendMediaFile(finalPath, 'voice');
+    await _sendMediaFile(finalPath, 'voice', waveform: _peaks(_ampSamples));
+    if (!mounted) return;
     setState(() => _recordElapsed = Duration.zero);
   }
 
@@ -328,9 +383,16 @@ class _ChatScreenState extends State<ChatScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(widget.contactName, style: AppTextStyles.bodyBold,
-                      maxLines: 1, overflow: TextOverflow.ellipsis),
-                  if (widget.isOnline)
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(widget.contactName, style: AppTextStyles.bodyBold,
+                            maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (_online) const OnlineDot(),
+                    ],
+                  ),
+                  if (_online)
                     Text('online',
                         style: AppTextStyles.caption.copyWith(
                             color: AppColors.ok, fontSize: 11, fontWeight: FontWeight.w600)),
@@ -543,7 +605,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           style: AppTextStyles.bodyBold.copyWith(color: AppColors.danger)),
                     ),
                     const SizedBox(width: 6),
-                    const Expanded(child: _RecordingWave()),
+                    Expanded(child: _RecordingWave(levels: _ampSamples)),
                   ],
                 ),
               ),
@@ -674,6 +736,7 @@ class _ChatScreenState extends State<ChatScreen> {
         return VoiceBubble(
           url: mediaUrl,
           durationSeconds: msg.media?.durationSeconds,
+          waveform: msg.media?.waveform,
           isMe: isMe,
         );
       case 'image':
@@ -717,29 +780,6 @@ class _ChatScreenState extends State<ChatScreen> {
   }
 }
 
-class _PulsingDot extends StatefulWidget {
-  const _PulsingDot();
-  @override
-  State<_PulsingDot> createState() => _PulsingDotState();
-}
-
-class _PulsingDotState extends State<_PulsingDot> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 800))..repeat(reverse: true);
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => FadeTransition(
-        opacity: Tween(begin: 0.3, end: 1.0).animate(_c),
-        child: Container(width: 10, height: 10,
-            decoration: const BoxDecoration(color: AppColors.danger, shape: BoxShape.circle)),
-      );
-}
-
 /// A softly pulsing red mic, shown while recording (WhatsApp-style).
 class _PulsingMic extends StatefulWidget {
   const _PulsingMic();
@@ -763,61 +803,46 @@ class _PulsingMicState extends State<_PulsingMic> with SingleTickerProviderState
       );
 }
 
-/// An animated waveform that ripples while a voice note is being recorded.
-class _RecordingWave extends StatefulWidget {
-  const _RecordingWave();
-  @override
-  State<_RecordingWave> createState() => _RecordingWaveState();
-}
-
-class _RecordingWaveState extends State<_RecordingWave> with SingleTickerProviderStateMixin {
-  late final AnimationController _c =
-      AnimationController(vsync: this, duration: const Duration(milliseconds: 900))..repeat();
-  @override
-  void dispose() {
-    _c.dispose();
-    super.dispose();
-  }
+/// A live waveform driven by the real mic levels while recording — the bars
+/// scroll in from the right and rise/fall with the voice (WhatsApp-style).
+class _RecordingWave extends StatelessWidget {
+  final List<double> levels;
+  const _RecordingWave({required this.levels});
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
-        animation: _c,
-        builder: (context, _) => CustomPaint(
-          size: const Size(double.infinity, 24),
-          painter: _RecordingWavePainter(_c.value),
-        ),
+  Widget build(BuildContext context) => CustomPaint(
+        size: const Size(double.infinity, 24),
+        painter: _RecordingWavePainter(List<double>.from(levels)),
       );
 }
 
 class _RecordingWavePainter extends CustomPainter {
-  final double t;
-  _RecordingWavePainter(this.t);
-
-  // Triangle wave 0→1→0 (avoids a dart:math import).
-  static double _tri(double x) {
-    x = x - x.floorToDouble();
-    return x < 0.5 ? x * 2 : 2 - x * 2;
-  }
+  final List<double> levels;
+  _RecordingWavePainter(this.levels);
 
   @override
   void paint(Canvas canvas, Size size) {
     const barW = 2.5;
-    final n = (size.width / 6).floor().clamp(6, 40);
-    final gap = n > 1 ? (size.width - n * barW) / (n - 1) : 0.0;
+    const step = 5.0;
+    final maxBars = (size.width / step).floor().clamp(1, 60);
+    // Show the most recent samples, newest flush to the right edge.
+    final shown = levels.length > maxBars
+        ? levels.sublist(levels.length - maxBars)
+        : levels;
     final midY = size.height / 2;
     final paint = Paint()
-      ..color = AppColors.danger.withValues(alpha: 0.55)
+      ..color = AppColors.danger.withValues(alpha: 0.6)
       ..strokeWidth = barW
       ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < n; i++) {
-      final x = i * (barW + gap) + barW / 2;
-      final h = (0.3 + 0.7 * _tri(t + i * 0.08)) * (size.height - 4);
+    for (var i = 0; i < shown.length; i++) {
+      final x = size.width - (shown.length - i) * step + barW / 2;
+      final h = (shown[i].clamp(0.06, 1.0)) * (size.height - 4);
       canvas.drawLine(Offset(x, midY - h / 2), Offset(x, midY + h / 2), paint);
     }
   }
 
   @override
-  bool shouldRepaint(_RecordingWavePainter old) => old.t != t;
+  bool shouldRepaint(_RecordingWavePainter old) => true;
 }
 
 class _AttachOption extends StatelessWidget {

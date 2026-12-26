@@ -1,6 +1,7 @@
-import { Logger } from '@nestjs/common';
+import { Logger, OnModuleDestroy } from '@nestjs/common';
 import {
   OnGatewayConnection,
+  OnGatewayDisconnect,
   OnGatewayInit,
   SubscribeMessage,
   WebSocketGateway,
@@ -13,16 +14,21 @@ import { Server, Socket } from 'socket.io';
 import { JwtService } from '../auth/jwt.service';
 import { RedisService } from '../redis/redis.service';
 import { EmitService } from './emit.service';
+import { PRESENCE_HEARTBEAT_MS, PresenceService } from './presence.service';
 
 @WebSocketGateway({ cors: { origin: '*' } })
-export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
+export class SocketGateway
+  implements OnGatewayInit, OnGatewayConnection, OnGatewayDisconnect, OnModuleDestroy
+{
   private readonly logger = new Logger('Socket');
   @WebSocketServer() server!: Server;
+  private heartbeat?: NodeJS.Timeout;
 
   constructor(
     private readonly jwt: JwtService,
     private readonly redis: RedisService,
     private readonly emit: EmitService,
+    private readonly presence: PresenceService,
   ) {}
 
   afterInit(server: Server): void {
@@ -30,7 +36,18 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
     const sub = this.redis.duplicate();
     server.adapter(createAdapter(pub, sub));
     this.emit.setServer(server);
+    this.heartbeat = setInterval(() => {
+      const ids = new Set<string>();
+      for (const s of server.sockets.sockets.values()) {
+        if (s.data.userId && s.data.active) ids.add(s.data.userId);
+      }
+      void this.presence.heartbeat([...ids]);
+    }, PRESENCE_HEARTBEAT_MS);
     this.logger.log('Socket.io gateway ready (Redis adapter wired)');
+  }
+
+  onModuleDestroy(): void {
+    clearInterval(this.heartbeat);
   }
 
   handleConnection(client: Socket): void {
@@ -38,10 +55,39 @@ export class SocketGateway implements OnGatewayInit, OnGatewayConnection {
       const token = (client.handshake.auth?.token || client.handshake.query?.token) as string;
       const claims = this.jwt.verify(token);
       client.data.userId = claims.sub;
+      client.data.active = true;
       client.join(`user:${claims.sub}`);
     } catch {
       client.disconnect(true);
+      return;
     }
+    void this.presence.enter(client.data.userId);
+  }
+
+  async handleDisconnect(client: Socket): Promise<void> {
+    if (client.data.userId) await this.leaveIfLast(client.data.userId);
+  }
+
+  /** The app went to the background / came back — online means "in the app". */
+  @SubscribeMessage('presence.set')
+  async presenceSet(@ConnectedSocket() c: Socket, @MessageBody() b: { active: boolean }) {
+    const userId = c.data.userId as string | undefined;
+    if (!userId) return this.ack();
+    c.data.active = b?.active === true;
+    if (c.data.active) await this.presence.enter(userId);
+    else await this.leaveIfLast(userId);
+    return this.ack();
+  }
+
+  /** Offline only once no other device of theirs (on any instance) is active. */
+  private async leaveIfLast(userId: string): Promise<void> {
+    try {
+      const others = await this.server.in(`user:${userId}`).fetchSockets();
+      if (others.some((s) => s.data.active)) return;
+    } catch {
+      return; // can't tell → let the heartbeat TTL expire them
+    }
+    await this.presence.leave(userId);
   }
 
   private ack(): { ok: true } {

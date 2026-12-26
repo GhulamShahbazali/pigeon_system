@@ -7,24 +7,50 @@ import '../../config/env/app_env.dart';
 class SocketService {
   final SecureStorageService _storage;
   io.Socket? _socket;
+  bool _active = true;
+  final Set<String> _chatRooms = {};
 
   SocketService(this._storage);
 
   bool get isConnected => _socket?.connected ?? false;
 
   Future<void> connect() async {
-    if (_socket != null) return;
-    final token = await _storage.getToken();
-    _socket = io.io(
+    final existing = _socket;
+    if (existing != null) {
+      if (!existing.connected) existing.connect();
+      return;
+    }
+    final socket = _socket = io.io(
       AppEnv.socketUrl,
       io.OptionBuilder()
           .setTransports(['websocket'])
-          .setAuth({'token': token ?? ''})
+          // Read the token on every (re)connect: this first runs before login.
+          .setAuthFn((send) async => send({'token': await _storage.getToken() ?? ''}))
+          .disableAutoConnect()
           .enableReconnection()
           .setReconnectionDelay(2000)
           .build(),
     );
-    _socket!.connect();
+    // The server forgets rooms and foreground state when a socket drops.
+    socket.onConnect((_) {
+      if (!_active) socket.emit('presence.set', {'active': false});
+      for (final id in _chatRooms) {
+        socket.emit('chat.subscribe', {'conversation_id': id});
+      }
+    });
+    socket.connect();
+  }
+
+  /// Drop the connection on logout so the old account stops showing online.
+  void disconnect() {
+    _chatRooms.clear();
+    _socket?.disconnect();
+  }
+
+  /// Foreground/background: others see me online only while I'm in the app.
+  void setActive(bool active) {
+    _active = active;
+    if (isConnected) _socket?.emit('presence.set', {'active': active});
   }
 
   // ── room subscriptions (match the backend gateway SubscribeMessage handlers) ──
@@ -36,10 +62,15 @@ class SocketService {
       _socket?.emit('tournament.subscribe', {'tournament_id': id});
   void unsubscribeTournament(String id) =>
       _socket?.emit('tournament.unsubscribe', {'tournament_id': id});
-  void subscribeChat(String conversationId) =>
-      _socket?.emit('chat.subscribe', {'conversation_id': conversationId});
-  void unsubscribeChat(String conversationId) =>
-      _socket?.emit('chat.unsubscribe', {'conversation_id': conversationId});
+  void subscribeChat(String conversationId) {
+    _chatRooms.add(conversationId);
+    _socket?.emit('chat.subscribe', {'conversation_id': conversationId});
+  }
+
+  void unsubscribeChat(String conversationId) {
+    _chatRooms.remove(conversationId);
+    _socket?.emit('chat.unsubscribe', {'conversation_id': conversationId});
+  }
 
   // ── event listeners ──────────────────────────────────────────────────────
   void onPostNew(void Function(dynamic data) cb) => _socket?.on('post.new', cb);
@@ -48,6 +79,12 @@ class SocketService {
       _socket?.on('tournament.update', cb);
   void onNotification(void Function(dynamic data) cb) =>
       _socket?.on('notification.new', cb);
+  // Presence of people I chat with: {user_id, online}. Inbox and chat listen at
+  // the same time, so each removes only its own handler.
+  void onPresenceUpdate(void Function(dynamic data) cb) =>
+      _socket?.on('presence.update', cb);
+  void offPresenceUpdate(void Function(dynamic data) cb) =>
+      _socket?.off('presence.update', cb);
   void onMessageNew(void Function(dynamic data) cb) =>
       _socket?.on('message.new', cb);
   // App-wide incoming event (recipient's user room) for delivery receipts —

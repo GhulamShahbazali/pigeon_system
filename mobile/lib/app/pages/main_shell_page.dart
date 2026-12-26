@@ -23,13 +23,16 @@ class MainShellPage extends StatefulWidget {
   State<MainShellPage> createState() => _MainShellPageState();
 }
 
-class _MainShellPageState extends State<MainShellPage> {
+class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserver {
   final SocketService _socket = sl<SocketService>();
   final ChatRepository _chatRepo = sl<ChatRepository>();
 
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    // First login: the startup attempt had no token yet, so connect now.
+    _socket.connect();
     // Delivery receipts: whenever a message lands in my inbox — even if I'm not
     // viewing that chat — acknowledge delivery so the sender's tick turns
     // double-grey. Uses the dedicated 'message.incoming' event so leaving a
@@ -45,7 +48,18 @@ class _MainShellPageState extends State<MainShellPage> {
   }
 
   @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) {
+      _socket.setActive(true);
+      _socket.connect();
+    } else if (state == AppLifecycleState.paused) {
+      _socket.setActive(false);
+    }
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _socket.off('message.incoming');
     super.dispose();
   }

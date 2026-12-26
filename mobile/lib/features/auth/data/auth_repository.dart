@@ -24,7 +24,10 @@ class AuthRepository {
   final SecureStorageService _storage;
   final GoogleSignIn _google = GoogleSignIn(scopes: ['email', 'profile']);
 
-  AuthRepository(this._api, this._storage);
+  final void Function()? _onSignedOut;
+
+  AuthRepository(this._api, this._storage, {void Function()? onSignedOut})
+      : _onSignedOut = onSignedOut;
 
   Future<AuthOutcome> signInWithGoogle() async {
     try {
@@ -208,6 +211,7 @@ class AuthRepository {
       await _google.signOut();
       await FirebaseAuth.instance.signOut();
     } catch (_) {}
+    _onSignedOut?.call();
     await _storage.clearSession();
   }
 }

@@ -9,12 +9,16 @@ import '../../../../core/theme/app_text_styles.dart';
 class VoiceBubble extends StatefulWidget {
   final String url;
   final int? durationSeconds;
+
+  /// Mic levels (0..1) captured while recording; null on older messages.
+  final List<double>? waveform;
   final bool isMe;
 
   const VoiceBubble({
     super.key,
     required this.url,
     required this.durationSeconds,
+    this.waveform,
     required this.isMe,
   });
 
@@ -136,6 +140,7 @@ class _VoiceBubbleState extends State<VoiceBubble> {
                                 fraction: frac,
                                 played: played,
                                 unplayed: unplayed,
+                                bars: widget.waveform,
                               ),
                             ),
                           );
@@ -167,32 +172,29 @@ class _WaveformPainter extends CustomPainter {
   final double fraction;
   final Color played;
   final Color unplayed;
+  final List<double> bars;
 
   _WaveformPainter({
     required this.fraction,
     required this.played,
     required this.unplayed,
-  });
+    required List<double>? bars,
+  }) : bars = (bars == null || bars.isEmpty) ? _flat : bars;
 
-  // A fixed, speech-like bar pattern (normalized 0..1) so the waveform looks
-  // organic and stable across rebuilds.
-  static const List<double> _bars = [
-    0.25, 0.45, 0.70, 0.40, 0.85, 0.55, 0.30, 0.65, 1.00, 0.50,
-    0.35, 0.75, 0.45, 0.90, 0.60, 0.30, 0.55, 0.80, 0.40, 0.70,
-    0.50, 0.25, 0.65, 0.95, 0.45, 0.60, 0.35, 0.75, 0.50, 0.30,
-  ];
+  /// Notes sent before levels were stored: plain even bars, not a made-up wave.
+  static final List<double> _flat = List.filled(32, 0.3);
 
   @override
   void paint(Canvas canvas, Size size) {
     const barW = 2.5;
-    final n = _bars.length;
-    final gap = (size.width - n * barW) / (n - 1);
+    final n = bars.length;
+    final gap = n > 1 ? (size.width - n * barW) / (n - 1) : 0.0;
     final midY = size.height / 2;
     final playedBars = (fraction * n).round();
 
     for (var i = 0; i < n; i++) {
       final x = i * (barW + gap) + barW / 2;
-      final h = (_bars[i] * (size.height - 6)).clamp(3.0, size.height);
+      final h = (bars[i] * (size.height - 6)).clamp(3.0, size.height);
       final paint = Paint()
         ..color = i < playedBars ? played : unplayed
         ..strokeWidth = barW
@@ -215,5 +217,8 @@ class _WaveformPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_WaveformPainter old) =>
-      old.fraction != fraction || old.played != played || old.unplayed != unplayed;
+      old.fraction != fraction ||
+      old.played != played ||
+      old.unplayed != unplayed ||
+      old.bars != bars;
 }

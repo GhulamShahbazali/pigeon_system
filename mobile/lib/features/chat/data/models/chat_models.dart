@@ -6,11 +6,15 @@ class ChatMediaModel {
   final int? durationSeconds;
   final String? thumbUrl;
 
+  /// Recorded mic levels (0..1) of a voice note; null for older messages.
+  final List<double>? waveform;
+
   ChatMediaModel({
     required this.url,
     required this.kind,
     this.durationSeconds,
     this.thumbUrl,
+    this.waveform,
   });
 
   factory ChatMediaModel.fromJson(Map<String, dynamic> json) => ChatMediaModel(
@@ -18,6 +22,7 @@ class ChatMediaModel {
         kind: json['kind']?.toString() ?? 'image',
         durationSeconds: (json['duration_seconds'] as num?)?.toInt(),
         thumbUrl: json['thumb_url']?.toString(),
+        waveform: (json['waveform'] as List?)?.whereType<num>().map((v) => v.toDouble()).toList(),
       );
 }
 
@@ -71,6 +76,7 @@ class ConversationModel {
   final String otherName;
   final String? otherPhotoUrl;
   final String? lastMessagePreview;
+  final bool isOnline;
 
   ConversationModel({
     required this.id,
@@ -80,12 +86,14 @@ class ConversationModel {
     required this.otherName,
     this.otherPhotoUrl,
     this.lastMessagePreview,
+    this.isOnline = false,
   });
 
   ConversationModel copyWith({
     String? otherName,
     String? otherPhotoUrl,
     String? lastMessagePreview,
+    bool? isOnline,
   }) =>
       ConversationModel(
         id: id,
@@ -95,6 +103,7 @@ class ConversationModel {
         otherName: otherName ?? this.otherName,
         otherPhotoUrl: otherPhotoUrl ?? this.otherPhotoUrl,
         lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
+        isOnline: isOnline ?? this.isOnline,
       );
 
   factory ConversationModel.fromJson(Map<String, dynamic> json) {
@@ -124,6 +133,7 @@ class ConversationModel {
       otherName: other?['display_name']?.toString() ?? 'Pigeon fancier',
       otherPhotoUrl: other?['photo_url']?.toString(),
       lastMessagePreview: preview,
+      isOnline: other?['is_online'] == true,
     );
   }
 

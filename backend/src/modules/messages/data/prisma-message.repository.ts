@@ -11,6 +11,7 @@ type SendInput = {
   body?: string;
   mediaUrl?: string;
   mediaDurationSeconds?: number;
+  mediaWaveform?: number[];
 };
 
 function pairKey(a: string, b: string): string {
@@ -86,6 +87,7 @@ export class PrismaMessageRepository {
             r2Key: input.mediaUrl,
             url: input.mediaUrl,
             durationSeconds: input.mediaDurationSeconds ?? null,
+            waveform: input.type === 'voice' ? input.mediaWaveform : undefined,
           },
         });
         mediaId = media.id;

@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/online_dot.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../data/chat_repository.dart';
 import '../../data/models/chat_models.dart';
@@ -19,6 +21,7 @@ class InboxScreen extends StatefulWidget {
 
 class _InboxScreenState extends State<InboxScreen> {
   final ChatRepository _repo = sl<ChatRepository>();
+  final SocketService _socket = sl<SocketService>();
   List<ConversationModel> _conversations = [];
   bool _loading = true;
   String? _error;
@@ -26,7 +29,25 @@ class _InboxScreenState extends State<InboxScreen> {
   @override
   void initState() {
     super.initState();
+    _socket.onPresenceUpdate(_onPresence);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _socket.offPresenceUpdate(_onPresence);
+    super.dispose();
+  }
+
+  void _onPresence(dynamic data) {
+    if (!mounted || data is! Map) return;
+    final id = data['user_id']?.toString();
+    setState(() {
+      _conversations = [
+        for (final c in _conversations)
+          c.otherUserId == id ? c.copyWith(isOnline: data['online'] == true) : c,
+      ];
+    });
   }
 
   Future<void> _load() async {
@@ -158,6 +179,7 @@ class _InboxScreenState extends State<InboxScreen> {
                 otherUserId: c.otherUserId,
                 contactName: c.otherName,
                 contactPhotoUrl: c.otherPhotoUrl,
+                isOnline: c.isOnline,
               ),
             ))
             .then((_) => _load());
@@ -173,7 +195,15 @@ class _InboxScreenState extends State<InboxScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(c.otherName, style: AppTextStyles.bodyBold, maxLines: 1, overflow: TextOverflow.ellipsis),
+                  Row(
+                    children: [
+                      Flexible(
+                        child: Text(c.otherName,
+                            style: AppTextStyles.bodyBold, maxLines: 1, overflow: TextOverflow.ellipsis),
+                      ),
+                      if (c.isOnline) const OnlineDot(),
+                    ],
+                  ),
                   const SizedBox(height: 3),
                   Text(
                     c.lastMessagePreview?.isNotEmpty == true ? c.lastMessagePreview! : s.tapToOpenChat,

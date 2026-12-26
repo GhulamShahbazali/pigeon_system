@@ -3,6 +3,7 @@ import { PrismaMessageRepository } from './data/prisma-message.repository';
 import { EmitService } from '../../shared/socket/emit.service';
 import { QueueService } from '../../shared/queue/queue.service';
 import { QUEUES } from '../../shared/queue/queue.constants';
+import { PresenceService } from '../../shared/socket/presence.service';
 
 function toMessage(m: any) {
   return {
@@ -12,7 +13,13 @@ function toMessage(m: any) {
     type: m.type,
     body: m.body,
     media: m.media
-      ? { url: m.media.url, kind: m.media.kind, duration_seconds: m.media.durationSeconds, thumb_url: m.media.thumbUrl }
+      ? {
+          url: m.media.url,
+          kind: m.media.kind,
+          duration_seconds: m.media.durationSeconds,
+          thumb_url: m.media.thumbUrl,
+          waveform: m.media.waveform ?? null,
+        }
       : null,
     created_at: m.createdAt.toISOString(),
   };
@@ -24,6 +31,7 @@ export class MessageUseCases {
     private readonly repo: PrismaMessageRepository,
     private readonly emit: EmitService,
     private readonly queue: QueueService,
+    private readonly presence: PresenceService,
   ) {}
 
   async send(senderId: string, input: any) {
@@ -35,6 +43,7 @@ export class MessageUseCases {
       body: input.body,
       mediaUrl: input.media_url,
       mediaDurationSeconds: input.media_duration_seconds,
+      mediaWaveform: input.media_waveform,
     });
     const payload = toMessage(message);
     this.emit.toRoom(`chat:${conversationId}`, 'message.new', payload);
@@ -70,9 +79,10 @@ export class MessageUseCases {
       ),
     ];
     const lastMsgIds = rows.map((c: any) => c.lastMessageId).filter(Boolean) as string[];
-    const [users, lastMsgs] = await Promise.all([
+    const [users, lastMsgs, online] = await Promise.all([
       this.repo.usersByIds(otherIds),
       this.repo.messagesByIds(lastMsgIds),
+      this.presence.visibleOnline(otherIds),
     ]);
     const userMap = new Map(users.map((u: any) => [u.id, u]));
     const msgMap = new Map(lastMsgs.map((m: any) => [m.id, m]));
@@ -87,7 +97,13 @@ export class MessageUseCases {
         last_message_at: c.lastMessageAt ? c.lastMessageAt.toISOString() : null,
         other_user_id: otherId,
         other_user: u
-          ? { id: u.id, display_name: u.displayName, username: u.username, photo_url: u.photoUrl }
+          ? {
+              id: u.id,
+              display_name: u.displayName,
+              username: u.username,
+              photo_url: u.photoUrl,
+              is_online: otherId ? online.has(otherId) : false,
+            }
           : null,
         last_message: lm ? { type: lm.type, body: lm.body } : null,
       };

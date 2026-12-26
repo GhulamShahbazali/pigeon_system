@@ -20,6 +20,8 @@ const SendSchema = z
       })
       .optional(),
     media_duration_seconds: z.number().int().positive().max(3600).optional(),
+    // Voice notes: recorded mic levels (0..1), drawn as the bubble's waveform.
+    media_waveform: z.array(z.number().min(0).max(1)).min(1).max(64).optional(),
   })
   .refine((v) => v.to_user_id || v.conversation_id, { message: 'to_user_id or conversation_id required' })
   .refine((v) => v.type === 'text' ? !!v.body?.trim() : !!v.media_url, {

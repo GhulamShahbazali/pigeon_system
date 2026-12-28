@@ -2,6 +2,7 @@ import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@ne
 import { z } from 'zod';
 import { AuthUser, CurrentUser } from '../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
+import { mediaUrl } from '../../shared/validation/media-url';
 import { MessageUseCases } from './message.use-cases';
 
 const SendSchema = z
@@ -10,15 +11,7 @@ const SendSchema = z
     conversation_id: z.string().uuid().optional(),
     type: z.enum(['text', 'voice', 'image', 'video']),
     body: z.string().max(5000).optional(),
-    // Accept a relative upload path ("/uploads/…") or an absolute URL. The
-    // media endpoint now returns relative paths; older clients may still send
-    // absolute ones.
-    media_url: z
-      .string()
-      .refine((v) => v.startsWith('/uploads/') || /^https?:\/\//.test(v), {
-        message: 'media_url must be an upload path or URL',
-      })
-      .optional(),
+    media_url: mediaUrl().optional(),
     media_duration_seconds: z.number().int().positive().max(3600).optional(),
     // Voice notes: recorded mic levels (0..1), drawn as the bubble's waveform.
     media_waveform: z.array(z.number().min(0).max(1)).min(1).max(64).optional(),

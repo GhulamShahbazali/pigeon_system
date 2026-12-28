@@ -456,9 +456,20 @@ class _ChatScreenState extends State<ChatScreen> {
       reverse: true,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       itemCount: _messages.length,
+      // Every new message shifts all indexes. Key bubbles by message id so each
+      // keeps its own state — otherwise a new voice note inherits the previous
+      // note's audio player and plays the wrong recording.
+      findChildIndexCallback: (key) {
+        final idx = _messages.indexWhere((m) => m.id == (key as ValueKey<String>).value);
+        return idx < 0 ? null : _messages.length - 1 - idx;
+      },
       itemBuilder: (context, i) {
         final realIndex = _messages.length - 1 - i;
-        return _buildMessageBubble(_messages[realIndex], realIndex, readIdx, deliveredIdx);
+        final msg = _messages[realIndex];
+        return KeyedSubtree(
+          key: ValueKey<String>(msg.id),
+          child: _buildMessageBubble(msg, realIndex, readIdx, deliveredIdx),
+        );
       },
     );
   }

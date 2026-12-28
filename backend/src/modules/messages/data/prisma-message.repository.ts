@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import type { MessageMedia } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { BlockedError, NotFoundError, ForbiddenError } from '../../../shared/errors/common-errors';
 import { MessageRequestPendingError } from '../message.errors';
@@ -79,9 +80,9 @@ export class PrismaMessageRepository {
         }
       }
 
-      let mediaId: string | undefined;
+      let media: MessageMedia | null = null;
       if (input.mediaUrl && input.type !== 'text') {
-        const media = await tx.messageMedia.create({
+        media = await tx.messageMedia.create({
           data: {
             kind: input.type as any,
             r2Key: input.mediaUrl,
@@ -90,19 +91,20 @@ export class PrismaMessageRepository {
             waveform: input.type === 'voice' ? input.mediaWaveform : undefined,
           },
         });
-        mediaId = media.id;
       }
 
       const message = await tx.message.create({
-        data: { conversationId: convo.id, senderId: input.senderId, type: input.type, body: input.body, mediaId },
+        data: { conversationId: convo.id, senderId: input.senderId, type: input.type, body: input.body, mediaId: media?.id },
       });
       await tx.conversation.update({
         where: { id: convo.id },
         data: { lastMessageId: message.id, lastMessageAt: message.createdAt },
       });
-      if (mediaId) await tx.messageMedia.update({ where: { id: mediaId }, data: { messageId: message.id } });
+      if (media) await tx.messageMedia.update({ where: { id: media.id }, data: { messageId: message.id } });
 
-        return { message, recipientId, conversationId: convo.id, isNewRequest };
+        // Include the media: this goes out as the send response and the live socket
+        // event, which need its url, duration and waveform.
+        return { message: { ...message, media }, recipientId, conversationId: convo.id, isNewRequest };
       },
       { timeout: 20000, maxWait: 15000 },
     );

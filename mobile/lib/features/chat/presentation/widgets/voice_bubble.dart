@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -30,9 +31,23 @@ class _VoiceBubbleState extends State<VoiceBubble> {
   final AudioPlayer _player = AudioPlayer();
   bool _loaded = false;
   bool _loading = false;
+  late final StreamSubscription<ProcessingState> _completionSub;
+
+  @override
+  void initState() {
+    super.initState();
+    // just_audio stays "playing" after the end; rewind so the button returns to
+    // play and the next tap starts from the beginning.
+    _completionSub = _player.processingStateStream.listen((s) async {
+      if (s != ProcessingState.completed) return;
+      await _player.pause();
+      await _player.seek(Duration.zero);
+    });
+  }
 
   @override
   void dispose() {
+    _completionSub.cancel();
     _player.dispose();
     super.dispose();
   }
@@ -51,9 +66,6 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       if (_player.playing) {
         await _player.pause();
       } else {
-        if (_player.processingState == ProcessingState.completed) {
-          await _player.seek(Duration.zero);
-        }
         await _player.play();
       }
     } catch (_) {

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaUrl } from '../../../shared/validation/media-url';
 
 const hhmm = z.string().regex(/^\d{2}:\d{2}$/, 'HH:MM');
 const ymd = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
@@ -7,7 +8,7 @@ export const CreateTournamentSchema = z.object({
   title: z.string().min(1).max(120),
   rules: z.string().max(5000).optional(),
   description: z.string().max(5000).optional(),
-  cover_url: z.string().url().optional(),
+  cover_url: mediaUrl().optional(),
   num_days: z.coerce.number().int().min(1).max(31),
   schedule_type: z.enum(['every_day', 'alternate_days']),
   pigeon_count: z.coerce.number().int().min(1).max(1000),
@@ -26,7 +27,7 @@ export type UpdateTournamentDto = z.infer<typeof UpdateTournamentSchema>;
 
 export const AddParticipantSchema = z.object({
   name: z.string().min(1).max(80),
-  photo_url: z.string().url().optional(),
+  photo_url: mediaUrl().optional(),
   contact_no: z.string().max(40).optional(),
   phone: z.string().max(40).optional(),
   address: z.string().max(200).optional(),

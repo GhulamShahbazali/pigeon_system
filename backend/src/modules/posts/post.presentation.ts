@@ -1,8 +1,9 @@
 import { z } from 'zod';
+import { mediaUrl } from '../../shared/validation/media-url';
 
 export const CreatePostSchema = z.object({
   content: z.string().max(5000).optional(),
-  image_url: z.string().url().optional(),
+  image_url: mediaUrl().optional(),
 });
 export type CreatePostDto = z.infer<typeof CreatePostSchema>;
 

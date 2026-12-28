@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
+import { mediaUrl } from '../../shared/validation/media-url';
 import { AuthUser, CurrentUser, Roles } from '../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { ModerationService } from './moderation.service';
@@ -20,7 +21,7 @@ const EditTournamentSchema = z.object({
   title: z.string().min(1).max(120).optional(),
   description: z.string().max(5000).nullable().optional(),
   rules: z.string().max(5000).nullable().optional(),
-  cover_url: z.string().url().nullable().optional(),
+  cover_url: mediaUrl().nullable().optional(),
   organizer_contact: z.string().max(40).nullable().optional(),
 });
 

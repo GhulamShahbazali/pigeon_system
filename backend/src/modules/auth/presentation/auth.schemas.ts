@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaUrl } from '../../../shared/validation/media-url';
 
 export const DeviceSchema = z.object({
   device_id: z.string().min(1),
@@ -25,7 +26,7 @@ export const CompleteSignupSchema = z.object({
     .max(30)
     .regex(/^[a-z0-9_.]+$/i, 'letters, numbers, _ and . only'),
   language_code: z.enum(['ur', 'hi', 'ar', 'en']),
-  profile_photo_url: z.string().url().optional(),
+  profile_photo_url: mediaUrl().optional(),
   timezone: z.string().optional(),
   device_id: z.string().min(1),
   device_type: z.enum(['android', 'ios']),

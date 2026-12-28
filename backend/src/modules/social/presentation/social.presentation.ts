@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { mediaUrl } from '../../../shared/validation/media-url';
 
 export const UpdateProfileSchema = z.object({
   display_name: z.string().min(1).max(60).optional(),
@@ -11,7 +12,7 @@ export const UpdateProfileSchema = z.object({
     .optional(),
   bio: z.string().max(500).optional(),
   city: z.string().max(80).optional(),
-  photo_url: z.string().url().optional(),
+  photo_url: mediaUrl().optional(),
 });
 export type UpdateProfileDto = z.infer<typeof UpdateProfileSchema>;
 

@@ -10,8 +10,11 @@ export function toCard(t: any) {
     schedule_type: t.scheduleType,
     num_days: t.numDays,
     pigeon_count: t.pigeonCount,
-    status: t.status,
-    is_live: t.isLive ?? false,
+    // upcoming | live | day_break | completed. `status` follows it so a race whose
+    // last day has passed reads as completed (winner banner, done badge).
+    phase: t.phase,
+    status: t.phase === 'completed' ? 'completed' : t.status,
+    is_live: t.phase === 'live',
     like_count: t.likeCount,
     view_count: t.viewCount,
     follower_count: t.followerCount,

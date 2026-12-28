@@ -8,6 +8,7 @@ import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../../posts/data/posts_repository.dart';
 import '../../../records/data/records_repository.dart';
 import '../../../tournaments/data/models/tournament_card_model.dart';
+import '../../../tournaments/presentation/widgets/tournament_phase_tag.dart';
 
 /// 1234 → "1.2K", 2500000 → "2.5M".
 String compactCount(int n) {
@@ -276,22 +277,33 @@ class ProfileView extends StatelessWidget {
         header: onFollowedTournaments == null
             ? null
             : _LinkRow(icon: Icons.bookmark_border_rounded, text: s.followedTournaments, onTap: onFollowedTournaments!),
-        sliver: (items) => SliverPadding(
-          padding: const EdgeInsets.all(12),
-          sliver: SliverGrid.builder(
-            gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-              crossAxisCount: 2,
-              mainAxisSpacing: 10,
-              crossAxisSpacing: 10,
-              childAspectRatio: 0.78,
-            ),
-            itemCount: items.length,
-            itemBuilder: (_, i) => _TournamentTile(
-              items[i],
-              gradient: i.isEven ? AppColors.duskMesh : AppColors.heroMeshSky,
-              onTap: () => onTournamentTap(items[i]),
-            ),
+        sliver: (items) => _cardGrid(items.length, (i, gradient) {
+          final t = items[i];
+          return _CoverCard(
+            imageUrl: t.coverUrl,
+            gradient: gradient,
+            tag: t.phase == null ? null : TournamentPhaseTag(t.phase!),
+            title: t.title,
+            subtitle: '${t.daysDisplay} · ${s.pigeonsCount(t.pigeonCount)}',
+            views: t.viewCount,
+            likes: t.likeCount,
+            onTap: () => onTournamentTap(t),
+          );
+        }),
+      );
+
+  /// Same grid for tournaments and posts, so the two tabs look alike.
+  Widget _cardGrid(int count, Widget Function(int i, Gradient gradient) card) => SliverPadding(
+        padding: const EdgeInsets.all(12),
+        sliver: SliverGrid.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            mainAxisSpacing: 10,
+            crossAxisSpacing: 10,
+            childAspectRatio: 0.78,
           ),
+          itemCount: count,
+          itemBuilder: (_, i) => card(i, i.isEven ? AppColors.duskMesh : AppColors.heroMeshSky),
         ),
       );
 
@@ -303,16 +315,20 @@ class ProfileView extends StatelessWidget {
         emptyText: s.noPostsYet,
         createText: s.createPostAction,
         onCreate: onCreatePost,
-        sliver: (items) => SliverGrid.builder(
-          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 3,
-            mainAxisSpacing: 2,
-            crossAxisSpacing: 2,
-            childAspectRatio: 0.75,
-          ),
-          itemCount: items.length,
-          itemBuilder: (_, i) => _PostTile(items[i], onTap: () => onPostTap(items[i])),
-        ),
+        sliver: (items) => _cardGrid(items.length, (i, gradient) {
+          final p = items[i];
+          return _CoverCard(
+            imageUrl: p.imageUrl,
+            gradient: gradient,
+            title: p.content.trim(),
+            // Text-only posts have the whole card for their words.
+            titleLines: (p.imageUrl ?? '').isEmpty ? 5 : 2,
+            subtitle: s.timeAgoIso(p.createdAt),
+            views: p.viewCount,
+            likes: p.likeCount,
+            onTap: () => onPostTap(p),
+          );
+        }),
       );
 
   Widget _recordsTab(AppStrings s) => _tabBody(
@@ -424,43 +440,49 @@ class _TabsHeader extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_TabsHeader old) => old.tabBar != tabBar;
 }
 
-/// Photo (or gradient) with a darkened foot so white text stays readable.
-class _MediaTile extends StatelessWidget {
+/// Cover card for a tournament or post: photo (or gradient with the dove), then
+/// title, details and counts over a darkened foot so white text stays readable.
+class _CoverCard extends StatelessWidget {
   final String? imageUrl;
   final Gradient gradient;
-  final Widget? fallback;
-  final double radius;
+  final Widget? tag;
+  final String title;
+  final int titleLines;
+  final String subtitle;
+  final int views;
+  final int likes;
   final VoidCallback onTap;
-  final List<Widget> children;
 
-  const _MediaTile({
+  const _CoverCard({
     required this.imageUrl,
     required this.gradient,
-    this.fallback,
-    this.radius = 0,
+    this.tag,
+    required this.title,
+    this.titleLines = 2,
+    required this.subtitle,
+    required this.views,
+    required this.likes,
     required this.onTap,
-    required this.children,
   });
 
   @override
   Widget build(BuildContext context) {
     final url = AppEnv.resolveMediaUrl(imageUrl);
     final hasImage = url != null && url.isNotEmpty;
+    const watermark = Stack(children: [
+      Positioned(right: -14, top: 26, child: PigeonWatermark(width: 118, height: 118)),
+    ]);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(radius),
+      borderRadius: BorderRadius.circular(16),
       child: DecoratedBox(
         decoration: BoxDecoration(gradient: gradient),
         child: Stack(
           fit: StackFit.expand,
           children: [
             if (hasImage)
-              Image.network(
-                url,
-                fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) => fallback ?? const SizedBox.shrink(),
-              )
-            else if (fallback != null)
-              fallback!,
+              Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => watermark)
+            else
+              watermark,
             if (hasImage)
               const DecoratedBox(
                 decoration: BoxDecoration(
@@ -472,7 +494,31 @@ class _MediaTile extends StatelessWidget {
                   ),
                 ),
               ),
-            ...children,
+            if (tag != null) PositionedDirectional(top: 10, start: 10, child: tag!),
+            PositionedDirectional(
+              start: 12,
+              end: 10,
+              bottom: 11,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (title.isNotEmpty)
+                    Text(title,
+                        maxLines: titleLines,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.cardTitle.copyWith(color: Colors.white, height: 1.25)),
+                  if (subtitle.isNotEmpty) ...[
+                    const SizedBox(height: 2),
+                    Text(subtitle,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
+                  ],
+                  const SizedBox(height: 6),
+                  _ViewsAndLikes(views: views, likes: likes),
+                ],
+              ),
+            ),
             Material(color: Colors.transparent, child: InkWell(onTap: onTap)),
           ],
         ),
@@ -510,100 +556,6 @@ class _ViewsAndLikes extends StatelessWidget {
           ],
         ),
       ),
-    );
-  }
-}
-
-class _TournamentTile extends StatelessWidget {
-  final TournamentCardModel t;
-  final Gradient gradient;
-  final VoidCallback onTap;
-  const _TournamentTile(this.t, {required this.gradient, required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    final s = AppStrings.of(context);
-    final completed = t.status == 'completed';
-    return _MediaTile(
-      imageUrl: t.coverUrl,
-      gradient: gradient,
-      radius: 16,
-      onTap: onTap,
-      fallback: const Stack(children: [
-        Positioned(right: -14, top: 26, child: PigeonWatermark(width: 118, height: 118)),
-      ]),
-      children: [
-        if (t.isLive || completed)
-          PositionedDirectional(
-            top: 10,
-            start: 10,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-              decoration: BoxDecoration(
-                color: t.isLive ? AppColors.ok : AppColors.white90,
-                borderRadius: BorderRadius.circular(7),
-              ),
-              child: Text(
-                t.isLive ? s.liveTag : s.completedTag,
-                style: AppTextStyles.captionBold.copyWith(color: t.isLive ? Colors.white : AppColors.ink),
-              ),
-            ),
-          ),
-        PositionedDirectional(
-          start: 12,
-          end: 10,
-          bottom: 11,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(t.title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.cardTitle.copyWith(color: Colors.white)),
-              const SizedBox(height: 2),
-              Text('${t.daysDisplay} · ${s.pigeonsCount(t.pigeonCount)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
-              const SizedBox(height: 6),
-              _ViewsAndLikes(views: t.viewCount, likes: t.likeCount),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _PostTile extends StatelessWidget {
-  final PostModel post;
-  final VoidCallback onTap;
-  const _PostTile(this.post, {required this.onTap});
-
-  @override
-  Widget build(BuildContext context) {
-    return _MediaTile(
-      imageUrl: post.imageUrl,
-      gradient: AppColors.heroMeshSky,
-      onTap: onTap,
-      // Text-only posts show their words instead of a blank tile.
-      fallback: Padding(
-        padding: const EdgeInsets.fromLTRB(9, 10, 9, 32),
-        child: Text(
-          post.content,
-          maxLines: 5,
-          overflow: TextOverflow.ellipsis,
-          style: AppTextStyles.captionBold.copyWith(color: Colors.white, height: 1.4),
-        ),
-      ),
-      children: [
-        PositionedDirectional(
-          start: 8,
-          end: 6,
-          bottom: 8,
-          child: _ViewsAndLikes(views: post.viewCount, likes: post.likeCount),
-        ),
-      ],
     );
   }
 }

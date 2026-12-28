@@ -222,7 +222,7 @@ class _UserTournamentsScreenState extends State<UserTournamentsScreen> {
             pigeons: item.pigeonCount,
             likes: item.likeCount,
             views: item.viewCount.toString(),
-            isLive: item.isLive,
+            phase: item.phase,
             avatarUrl: item.organizer?.photoUrl,
             coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
             onOrganizerTap: () {

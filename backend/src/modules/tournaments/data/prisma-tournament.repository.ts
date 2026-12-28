@@ -17,6 +17,7 @@ import {
   PigeonCapExceededError,
 } from '../domain/tournament.errors';
 import { NotFoundError } from '../../../shared/errors/common-errors';
+import { tournamentPhase } from '../domain/tournament-phase';
 
 function getTodayInTimezone(tz: string): string {
   try {
@@ -189,9 +190,9 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     if (!t) return null;
     const tz = (t.organizer as any)?.timezone ?? 'Asia/Karachi';
     const todayStr = getTodayInTimezone(tz);
-    const isLive = t.status === 'active' && (t.days ?? []).some((d: any) => d.date.toISOString().slice(0, 10) === todayStr);
+    const phase = tournamentPhase(t.status, t.days, todayStr);
 
-    return { ...t, isLive, isFollowing: !!follow, isLiked: !!like, isOrganizer: t.organizerId === viewerId };
+    return { ...t, phase, isFollowing: !!follow, isLiked: !!like, isOrganizer: t.organizerId === viewerId };
   }
 
   async list(
@@ -271,15 +272,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
       },
     });
 
-    return rows.map((t) => {
-      const isLive =
-        t.status === 'active' &&
-        t.days.some((d) => d.date.toISOString().slice(0, 10) === todayStr);
-      return {
-        ...t,
-        isLive,
-      };
-    });
+    return rows.map((t) => ({ ...t, phase: tournamentPhase(t.status, t.days, todayStr) }));
   }
 
   /** A given organizer's tournaments (newest first) — for a user's profile. */
@@ -295,10 +288,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
         days: { select: { date: true } },
       },
     });
-    return rows.map((t) => ({
-      ...t,
-      isLive: t.status === 'active' && t.days.some((d) => d.date.toISOString().slice(0, 10) === todayStr),
-    }));
+    return rows.map((t) => ({ ...t, phase: tournamentPhase(t.status, t.days, todayStr) }));
   }
 
   addParticipant(input: AddParticipantInput): Promise<any> {

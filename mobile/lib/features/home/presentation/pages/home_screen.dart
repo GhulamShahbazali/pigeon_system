@@ -348,7 +348,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     pigeons: _tournaments.first.pigeonCount,
                     likes: _tournaments.first.likeCount,
                     views: _tournaments.first.viewCount.toString(),
-                    isLive: _tournaments.first.isLive,
+                    phase: _tournaments.first.phase,
                     avatarUrl: _tournaments.first.organizer?.photoUrl,
                     coverGradient: AppColors.duskMesh,
                     onOrganizerTap: () {
@@ -508,29 +508,22 @@ class _HomeScreenState extends State<HomeScreen> {
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
                       final post = _posts[index];
-                      return Column(
-                        children: [
-                          PostCard(
-                            authorName: post.author.displayName,
-                            avatarUrl: post.author.photoUrl,
-                            timeAgo: 'Recently',
-                            content: post.content,
-                            imageUrl: post.imageUrl,
-                            likes: _postLikeCounts[post.id] ?? post.likeCount,
-                            shares: _postShareCounts[post.id] ?? post.shareCount,
-                            views: (_postViewCounts[post.id] ?? post.viewCount).toString(),
-                            isLiked: _likedPostIds.contains(post.id),
-                            onFollowPressed: () {},
-                            onLikePressed: () => _togglePostLike(post.id),
-                            onTap: () => context.push('/posts/detail', extra: post),
-                            onAuthorTap: () => context.push(
-                              '/user/${post.author.id}',
-                              extra: post.author,
-                            ),
-                          ),
-                          const Divider(
-                              color: AppColors.hair, height: 8, thickness: 8),
-                        ],
+                      return PostCard(
+                        authorName: post.author.displayName,
+                        avatarUrl: post.author.photoUrl,
+                        timeAgo: s.timeAgoIso(post.createdAt),
+                        content: post.content,
+                        imageUrl: post.imageUrl,
+                        likes: _postLikeCounts[post.id] ?? post.likeCount,
+                        shares: _postShareCounts[post.id] ?? post.shareCount,
+                        views: (_postViewCounts[post.id] ?? post.viewCount).toString(),
+                        isLiked: _likedPostIds.contains(post.id),
+                        onLikePressed: () => _togglePostLike(post.id),
+                        onTap: () => context.push('/posts/detail', extra: post),
+                        onAuthorTap: () => context.push(
+                          '/user/${post.author.id}',
+                          extra: post.author,
+                        ),
                       );
                     },
                     childCount: _posts.length,

@@ -1,4 +1,5 @@
 import 'package:go_router/go_router.dart';
+import '../../core/localization/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
@@ -155,7 +156,7 @@ final GoRouter appRouter = GoRouter(
             authorHandle: '@${post.author.username}',
             authorPhotoUrl: post.author.photoUrl,
             authorId: post.author.id,
-            timeAgo: 'Recently',
+            timeAgo: AppStrings.read(context).timeAgoIso(post.createdAt),
             content: post.content,
             imageUrl: post.imageUrl,
             likes: post.likeCount,

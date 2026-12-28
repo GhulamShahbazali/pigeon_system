@@ -160,15 +160,7 @@ class NotificationModel {
     }
   }
 
-  String localizedTimeAgo(AppStrings s) {
-    final diff = DateTime.now().difference(createdAt);
-    if (diff.inMinutes < 1) return s.timeJustNow;
-    if (diff.inMinutes < 60) return s.timeMinutesAgo(diff.inMinutes);
-    if (diff.inHours < 24) return s.timeHoursAgo(diff.inHours);
-    if (diff.inDays == 1) return s.timeYesterday;
-    if (diff.inDays < 7) return s.timeDaysAgo(diff.inDays);
-    return '${createdAt.day}/${createdAt.month}';
-  }
+  String localizedTimeAgo(AppStrings s) => s.timeAgo(createdAt);
 }
 
 class NotificationsRepository {

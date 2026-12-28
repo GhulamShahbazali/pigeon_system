@@ -257,8 +257,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
             pigeons: item.pigeonCount,
             likes: item.likeCount,
             views: item.viewCount.toString(),
-            isLive: item.isLive,
-            isCompleted: item.status == 'completed',
+            phase: item.phase,
             avatarUrl: item.organizer?.photoUrl,
             coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
             onOrganizerTap: () {

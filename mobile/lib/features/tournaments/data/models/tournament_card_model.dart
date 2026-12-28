@@ -28,6 +28,25 @@ class TournamentOrganizerModel {
       };
 }
 
+/// Where a tournament stands today; the server derives it from the flying days.
+enum TournamentPhase {
+  upcoming,
+  live,
+
+  /// Under way, but nobody flies today (alternate-days schedule).
+  dayBreak,
+  completed;
+
+  static TournamentPhase? fromJson(Map<String, dynamic> json) => switch (json['phase']) {
+        'upcoming' => upcoming,
+        'live' => live,
+        'day_break' => dayBreak,
+        'completed' => completed,
+        // Cached cards from before the server sent a phase.
+        _ => json['is_live'] == true ? live : (json['status'] == 'completed' ? completed : null),
+      };
+}
+
 class TournamentCardModel {
   final String id;
   final String title;
@@ -36,7 +55,7 @@ class TournamentCardModel {
   final int numDays;
   final int pigeonCount;
   final String status;
-  final bool isLive;
+  final TournamentPhase? phase;
   final int likeCount;
   final int viewCount;
   final int followerCount;
@@ -52,7 +71,7 @@ class TournamentCardModel {
     required this.numDays,
     required this.pigeonCount,
     required this.status,
-    this.isLive = false,
+    this.phase,
     required this.likeCount,
     required this.viewCount,
     required this.followerCount,
@@ -70,7 +89,7 @@ class TournamentCardModel {
       numDays: (json['num_days'] as num?)?.toInt() ?? 1,
       pigeonCount: (json['pigeon_count'] as num?)?.toInt() ?? 0,
       status: json['status']?.toString() ?? 'active',
-      isLive: json['is_live'] as bool? ?? false,
+      phase: TournamentPhase.fromJson(json),
       likeCount: (json['like_count'] as num?)?.toInt() ?? 0,
       viewCount: (json['view_count'] as num?)?.toInt() ?? 0,
       followerCount: (json['follower_count'] as num?)?.toInt() ?? 0,
@@ -90,7 +109,10 @@ class TournamentCardModel {
         'num_days': numDays,
         'pigeon_count': pigeonCount,
         'status': status,
-        'is_live': isLive,
+        'phase': switch (phase) {
+          TournamentPhase.dayBreak => 'day_break',
+          final p => p?.name,
+        },
         'like_count': likeCount,
         'view_count': viewCount,
         'follower_count': followerCount,
@@ -98,6 +120,8 @@ class TournamentCardModel {
         'organizer': organizer?.toJson(),
         'created_at': createdAt,
       };
+
+  bool get isLive => phase == TournamentPhase.live;
 
   String get scheduleDisplay => scheduleType == 'alternate_days' ? 'Alternate' : 'Every day';
   String get daysDisplay => '$numDays ${numDays == 1 ? 'day' : 'days'}';

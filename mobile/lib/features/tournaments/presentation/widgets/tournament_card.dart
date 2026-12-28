@@ -5,6 +5,8 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../data/models/tournament_card_model.dart';
+import 'tournament_phase_tag.dart';
 
 class TournamentCard extends StatelessWidget {
   final String title;
@@ -15,9 +17,7 @@ class TournamentCard extends StatelessWidget {
   final int likes;
   final String views;
   final String? average;
-  final bool isLive;
-  final bool isCompleted;
-  final String? liveLabel;
+  final TournamentPhase? phase;
   final String? avatarUrl;
   final Gradient coverGradient;
   final VoidCallback onTap;
@@ -33,9 +33,7 @@ class TournamentCard extends StatelessWidget {
     required this.likes,
     required this.views,
     this.average,
-    this.isLive = false,
-    this.isCompleted = false,
-    this.liveLabel,
+    this.phase,
     this.avatarUrl,
     this.coverGradient = AppColors.duskMesh,
     required this.onTap,
@@ -83,42 +81,8 @@ class TournamentCard extends StatelessWidget {
                       ),
                     ),
 
-                    // Top Left Pill
-                    if (isLive)
-                      Positioned(
-                        top: 0,
-                        left: 0,
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                          decoration: BoxDecoration(
-                            color: AppColors.white16,
-                            borderRadius: BorderRadius.circular(30),
-                            border: Border.all(color: AppColors.white28),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Container(
-                                width: 7,
-                                height: 7,
-                                decoration: const BoxDecoration(
-                                  color: Color(0xFF51E39A),
-                                  shape: BoxShape.circle,
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              Text(
-                                liveLabel ?? s.live,
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w800,
-                                  color: Colors.white,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
+                    if (phase != null)
+                      PositionedDirectional(top: 0, start: 0, child: TournamentPhaseTag(phase!)),
 
                     // Title & Organizer
                     Positioned(
@@ -194,7 +158,7 @@ class TournamentCard extends StatelessWidget {
                         Text(views, style: AppTextStyles.bodyBold.copyWith(fontSize: 13, color: AppColors.sub)),
                         const Spacer(),
                         // Completed races show a green "done" check next to share.
-                        if (isCompleted) ...[
+                        if (phase == TournamentPhase.completed) ...[
                           const Icon(Icons.check_circle_rounded, size: 18, color: AppColors.ok),
                           const SizedBox(width: 12),
                         ],

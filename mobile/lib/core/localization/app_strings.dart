@@ -88,6 +88,8 @@ class AppStrings {
   String get couldNotLoad => _t('Could not load', 'لوڈ نہیں ہو سکا', 'लोड नहीं हो सका', 'تعذّر التحميل');
   String get followedTournaments => _t('Followed tournaments', 'فالو کیے ٹورنامنٹ', 'फ़ॉलो किए टूर्नामेंट', 'البطولات المتابَعة');
   String get liveTag => _t('Live', 'لائیو', 'लाइव', 'مباشر');
+  String get dayBreakTag => _t('Day break', 'وقفے کا دن', 'विराम दिन', 'يوم راحة');
+  String get upcomingTag => _t('Upcoming', 'آنے والا', 'आगामी', 'قادمة');
   String get completedTag => _t('Completed', 'مکمل', 'पूर्ण', 'مكتملة');
   String pigeonsCount(Object n) => _t('$n pigeons', '$n کبوتر', '$n कबूतर', '$n حمامة');
   String shareProfileText(String name, String username) => _t(
@@ -201,12 +203,27 @@ class AppStrings {
   String andOthers(String name, int n) =>
       _t('$name + $n others', '$name + $n دیگر', '$name + $n अन्य', '$name + $n آخرين');
 
-  // Relative time (notification rows)
+  // Relative time (notification rows, post cards)
   String get timeJustNow => _t('just now', 'ابھی', 'अभी', 'الآن');
   String timeMinutesAgo(int m) => _t('${m}m ago', '$m منٹ پہلے', '$m मिनट पहले', 'قبل $m د');
   String timeHoursAgo(int h) => _t('${h}h ago', '$h گھنٹے پہلے', '$h घंटे पहले', 'قبل $h س');
   String get timeYesterday => _t('Yesterday', 'کل', 'कल', 'أمس');
   String timeDaysAgo(int d) => _t('${d}d ago', '$d دن پہلے', '$d दिन पहले', 'قبل $d ي');
+  String timeAgo(DateTime when) {
+    final diff = DateTime.now().difference(when);
+    if (diff.inMinutes < 1) return timeJustNow;
+    if (diff.inMinutes < 60) return timeMinutesAgo(diff.inMinutes);
+    if (diff.inHours < 24) return timeHoursAgo(diff.inHours);
+    if (diff.inDays == 1) return timeYesterday;
+    if (diff.inDays < 7) return timeDaysAgo(diff.inDays);
+    return '${when.day}/${when.month}';
+  }
+
+  /// For an ISO timestamp from the API; empty when it is missing or invalid.
+  String timeAgoIso(String iso) {
+    final when = DateTime.tryParse(iso)?.toLocal();
+    return when == null ? '' : timeAgo(when);
+  }
 
   // ── Tournament card + My Tournaments ──
   String get byAuthor => _t('by', 'بذریعہ', 'द्वारा', 'بواسطة');

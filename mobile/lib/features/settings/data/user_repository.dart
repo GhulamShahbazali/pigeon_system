@@ -15,6 +15,7 @@ class UserProfileModel {
   final int? recordCount;
   final int? postCount;
   final bool isFollowing;
+  final bool isOnline;
 
   UserProfileModel({
     required this.id,
@@ -30,6 +31,7 @@ class UserProfileModel {
     this.recordCount,
     this.postCount,
     this.isFollowing = false,
+    this.isOnline = false,
   });
 
   factory UserProfileModel.fromJson(Map<String, dynamic> json) {
@@ -47,6 +49,7 @@ class UserProfileModel {
       tournamentCount: (stats?['tournament_count'] as num?)?.toInt() ?? 0,
       postCount: (stats?['post_count'] as num?)?.toInt(),
       isFollowing: json['is_following'] == true,
+      isOnline: json['is_online'] == true,
     );
   }
 }

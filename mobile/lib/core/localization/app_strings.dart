@@ -78,6 +78,24 @@ class AppStrings {
   String get myTournaments => _t('My Tournaments', 'میرے ٹورنامنٹ', 'मेरे टूर्नामेंट', 'بطولاتي');
   String get myPosts => _t('My Posts', 'میری پوسٹس', 'मेरी पोस्ट', 'منشوراتي');
   String get myRecords => _t('My Records', 'میرے ریکارڈ', 'मेरे रिकॉर्ड', 'سجلاتي');
+  String get profilePosts => _t('Posts', 'پوسٹس', 'पोस्ट', 'المنشورات');
+  String get likesLabel => _t('Likes', 'لائکس', 'लाइक', 'الإعجابات');
+  String get messageAction => _t('Message', 'پیغام', 'संदेश', 'رسالة');
+  String get shareProfile => _t('Share profile', 'پروفائل شیئر کریں', 'प्रोफ़ाइल साझा करें', 'مشاركة الملف');
+  String get createPostAction => _t('Create post', 'پوسٹ بنائیں', 'पोस्ट बनाएँ', 'إنشاء منشور');
+  String get addRecordAction => _t('Add record', 'ریکارڈ شامل کریں', 'रिकॉर्ड जोड़ें', 'إضافة سجل');
+  String get createTournamentAction => _t('Create tournament', 'ٹورنامنٹ بنائیں', 'टूर्नामेंट बनाएँ', 'إنشاء بطولة');
+  String get couldNotLoad => _t('Could not load', 'لوڈ نہیں ہو سکا', 'लोड नहीं हो सका', 'تعذّر التحميل');
+  String get followedTournaments => _t('Followed tournaments', 'فالو کیے ٹورنامنٹ', 'फ़ॉलो किए टूर्नामेंट', 'البطولات المتابَعة');
+  String get liveTag => _t('Live', 'لائیو', 'लाइव', 'مباشر');
+  String get completedTag => _t('Completed', 'مکمل', 'पूर्ण', 'مكتملة');
+  String pigeonsCount(Object n) => _t('$n pigeons', '$n کبوتر', '$n कबूतर', '$n حمامة');
+  String shareProfileText(String name, String username) => _t(
+        'Follow $name (@$username) on PigeonFly',
+        'PigeonFly پر $name (@$username) کو فالو کریں',
+        'PigeonFly पर $name (@$username) को फ़ॉलो करें',
+        'تابع $name (@$username) على PigeonFly',
+      );
 
   // ── Home ──
   String get liveNow => _t('Live now', 'ابھی لائیو', 'अभी लाइव', 'مباشر الآن');

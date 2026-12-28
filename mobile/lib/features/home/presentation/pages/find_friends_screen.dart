@@ -5,6 +5,7 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
+import '../../../../core/widgets/app_search_field.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../settings/data/user_repository.dart';
 import '../../data/discovery_repository.dart';
@@ -110,50 +111,10 @@ class _FindFriendsScreenState extends State<FindFriendsScreen> {
             // Search box
             Padding(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-              child: Container(
-                height: 48,
-                padding: const EdgeInsets.symmetric(horizontal: 14),
-                decoration: BoxDecoration(
-                  color: AppColors.soft,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isSearching ? AppColors.brand : AppColors.line,
-                    width: isSearching ? 1.5 : 1.0,
-                  ),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(Icons.search_rounded, size: 20, color: AppColors.brand),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: TextField(
-                        controller: _searchController,
-                        onChanged: _onSearchChanged,
-                        style: AppTextStyles.bodyBold,
-                        decoration: InputDecoration(
-                          hintText: s.searchNameHint,
-                          hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
-                          border: InputBorder.none,
-                          isDense: true,
-                          contentPadding: EdgeInsets.zero,
-                        ),
-                      ),
-                    ),
-                    if (isSearching)
-                      GestureDetector(
-                        onTap: () {
-                          _searchController.clear();
-                          _onSearchChanged('');
-                        },
-                        child: Container(
-                          width: 22,
-                          height: 22,
-                          decoration: const BoxDecoration(color: AppColors.mut, shape: BoxShape.circle),
-                          child: const Icon(Icons.close_rounded, size: 14, color: Colors.white),
-                        ),
-                      ),
-                  ],
-                ),
+              child: AppSearchField(
+                controller: _searchController,
+                hint: s.searchNameHint,
+                onChanged: _onSearchChanged,
               ),
             ),
 

@@ -314,4 +314,11 @@ class AppStrings {
   String get suggestedForYou => _t('Suggested for you', 'آپ کے لیے تجاویز', 'आपके लिए सुझाव', 'مقترحة لك');
   String get noPeopleFound => _t('No people found', 'کوئی شخص نہیں ملا', 'कोई व्यक्ति नहीं मिला', 'لم يُعثر على أشخاص');
   String get searchNameHint => _t('Search name or @username…', 'نام یا @یوزرنیم تلاش کریں…', 'नाम या @यूज़रनेम खोजें…', 'ابحث بالاسم أو @المعرّف…');
+  String get searchTitle => _t('Search', 'تلاش', 'खोजें', 'بحث');
+  String get searchTournamentsHint => _t('Tournament or organizer…', 'ٹورنامنٹ یا منتظم…', 'टूर्नामेंट या आयोजक…', 'بطولة أو منظّم…');
+  String get searchChatsHint => _t('Search chats or people…', 'چیٹ یا لوگ تلاش کریں…', 'चैट या लोग खोजें…', 'ابحث في المحادثات أو الأشخاص…');
+  String get noLiveFlyers => _t('No one is live right now', 'ابھی کوئی لائیو نہیں', 'अभी कोई लाइव नहीं', 'لا أحد مباشر الآن');
+  String get noLiveFlyersFound => _t('No live flyers found', 'کوئی لائیو فلائر نہیں ملا', 'कोई लाइव फ़्लायर नहीं मिला', 'لم يُعثر على مربّين مباشرين');
+  String get yourConversations => _t('Your conversations', 'آپ کی گفتگو', 'आपकी बातचीत', 'محادثاتك');
+  String get startNewChat => _t('Start a new chat', 'نئی چیٹ شروع کریں', 'नई चैट शुरू करें', 'ابدأ محادثة جديدة');
 }

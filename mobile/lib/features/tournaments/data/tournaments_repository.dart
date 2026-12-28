@@ -23,6 +23,17 @@ class TournamentsRepository {
     );
   }
 
+  /// Tournaments matching [q] by title or organizer.
+  Future<Result<List<TournamentCardModel>>> searchTournaments(String q) {
+    return _apiClient.get<List<TournamentCardModel>>(
+      '/search/tournaments',
+      queryParameters: {'q': q, 'limit': 50},
+      fromJson: (data) => (data as List)
+          .map((e) => TournamentCardModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
   /// Tournaments organized by a specific user — for a profile's "Tournaments" list.
   Future<Result<List<TournamentCardModel>>> getUserTournaments(String userId) async {
     return _apiClient.get<List<TournamentCardModel>>(

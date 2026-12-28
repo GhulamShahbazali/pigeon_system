@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { getTodayInTimezone, tournamentPhase } from '../../tournaments/domain/tournament-phase';
 
 const pub = {
   id: true,
@@ -71,13 +72,26 @@ export class PrismaDiscoveryRepository {
     });
   }
 
-  searchTournaments(q: string, limit: number): Promise<any[]> {
-    return this.prisma.tournament.findMany({
-      where: { deletedAt: null, title: { contains: q, mode: 'insensitive' } },
-      orderBy: [{ status: 'asc' }, { followerCount: 'desc' }, { createdAt: 'desc' }],
-      take: limit,
-      include: { organizer: { select: owner } },
-    });
+  /** Tournaments matching by title or organizer. */
+  async searchTournaments(viewerId: string, q: string, limit: number): Promise<any[]> {
+    const [viewer, rows] = await Promise.all([
+      this.prisma.user.findUnique({ where: { id: viewerId }, select: { timezone: true } }),
+      this.prisma.tournament.findMany({
+        where: {
+          deletedAt: null,
+          OR: [
+            { title: { contains: q, mode: 'insensitive' } },
+            { organizer: { username: { contains: q.toLowerCase() } } },
+            { organizer: { displayName: { contains: q, mode: 'insensitive' } } },
+          ],
+        },
+        orderBy: [{ createdAt: 'desc' }],
+        take: limit,
+        include: { organizer: { select: owner }, days: { select: { date: true } } },
+      }),
+    ]);
+    const today = getTodayInTimezone(viewer?.timezone ?? 'Asia/Karachi');
+    return rows.map((t) => ({ ...t, phase: tournamentPhase(t.status, t.days, today) }));
   }
 
   async searchLiveRecords(viewerId: string, q: string, limit: number): Promise<any[]> {
@@ -87,6 +101,8 @@ export class PrismaDiscoveryRepository {
         deletedAt: null,
         privacy: 'live',
         status: 'open',
+        // Same 24h limit as the "Live now" list, so stale records don't show as live.
+        wentLiveAt: { gte: new Date(Date.now() - 24 * 60 * 60 * 1000) },
         userId: { notIn: blocked },
         user: {
           deletedAt: null,

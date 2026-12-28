@@ -5,8 +5,8 @@ import {
   conversationResult,
   discoveryUserCard,
   liveRecordResult,
-  tournamentResult,
 } from './discovery.presentation';
+import { toCard } from '../tournaments/presentation/tournament.responses';
 
 @Injectable()
 export class DiscoveryUseCases {
@@ -30,8 +30,8 @@ export class DiscoveryUseCases {
     return users.map((u) => discoveryUserCard(u, following.has(u.id)));
   }
 
-  async searchTournaments(q: string, limit: number) {
-    return (await this.repo.searchTournaments(q, limit)).map(tournamentResult);
+  async searchTournaments(viewerId: string, q: string, limit: number) {
+    return (await this.repo.searchTournaments(viewerId, q, limit)).map(toCard);
   }
 
   async searchRecords(viewerId: string, q: string, limit: number) {

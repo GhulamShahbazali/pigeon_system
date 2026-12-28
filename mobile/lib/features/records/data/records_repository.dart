@@ -168,9 +168,21 @@ class RecordsRepository {
     );
   }
 
-  Future<Result<List<LiveRecordPreviewModel>>> getLiveNow() async {
+  /// Live records whose owner matches [q] by name or @username.
+  Future<Result<List<LiveRecordPreviewModel>>> searchLive(String q) {
+    return _apiClient.get<List<LiveRecordPreviewModel>>(
+      '/search/records',
+      queryParameters: {'q': q, 'limit': 50},
+      fromJson: (data) => (data as List)
+          .map((e) => LiveRecordPreviewModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
+  Future<Result<List<LiveRecordPreviewModel>>> getLiveNow({int limit = 20}) async {
     return _apiClient.get<List<LiveRecordPreviewModel>>(
       '/records/live',
+      queryParameters: {'limit': limit},
       fromJson: (data) {
         if (data is List) {
           return data

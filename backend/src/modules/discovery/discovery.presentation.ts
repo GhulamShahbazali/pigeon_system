@@ -20,21 +20,6 @@ export function discoveryUserCard(u: any, isFollowing: boolean) {
   };
 }
 
-export function tournamentResult(t: any) {
-  return {
-    id: t.id,
-    title: t.title,
-    cover_url: t.coverUrl,
-    status: t.status,
-    num_days: t.numDays,
-    follower_count: t.followerCount,
-    link_slug: t.linkSlug,
-    organizer: t.organizer
-      ? { id: t.organizer.id, display_name: t.organizer.displayName, username: t.organizer.username, photo_url: t.organizer.photoUrl }
-      : null,
-  };
-}
-
 export function liveRecordResult(r: any) {
   return {
     id: r.id,

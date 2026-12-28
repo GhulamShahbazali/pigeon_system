@@ -38,6 +38,18 @@ class ChatRepository {
     );
   }
 
+  /// My conversations whose other participant matches [q]. Rows carry no message
+  /// preview or online state — take those from the inbox.
+  Future<Result<List<ConversationModel>>> searchConversations(String q) {
+    return _api.get<List<ConversationModel>>(
+      '/search/conversations',
+      queryParameters: {'q': q, 'limit': 50},
+      fromJson: (data) => (data as List)
+          .map((e) => ConversationModel.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    );
+  }
+
   /// Pending message requests — conversations where I'm the recipient and the
   /// sender's first message hasn't been accepted yet.
   Future<Result<List<ConversationModel>>> getRequests() {

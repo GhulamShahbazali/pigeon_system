@@ -27,8 +27,8 @@ export class DiscoveryController {
 
   /** Tournaments screen search. */
   @Get('search/tournaments')
-  async tournaments(@Query(new ZodValidationPipe(SearchQuerySchema)) q: SearchQueryDto) {
-    return { data: await this.uc.searchTournaments(q.q, q.limit) };
+  async tournaments(@CurrentUser() u: AuthUser, @Query(new ZodValidationPipe(SearchQuerySchema)) q: SearchQueryDto) {
+    return { data: await this.uc.searchTournaments(u.id, q.q, q.limit) };
   }
 
   /** Records screen search (live records by owner). */

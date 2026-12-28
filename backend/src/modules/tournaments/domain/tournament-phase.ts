@@ -15,3 +15,13 @@ export function tournamentPhase(status: string, days: { date: Date }[], today: s
   if (today > dates[dates.length - 1]) return 'completed';
   return dates.includes(today) ? 'live' : 'day_break';
 }
+
+/** Today's date (YYYY-MM-DD) in an IANA timezone. */
+export function getTodayInTimezone(tz: string): string {
+  try {
+    const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
+    return formatter.format(new Date());
+  } catch {
+    return new Date().toISOString().slice(0, 10);
+  }
+}

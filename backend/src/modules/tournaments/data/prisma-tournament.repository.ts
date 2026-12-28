@@ -17,16 +17,7 @@ import {
   PigeonCapExceededError,
 } from '../domain/tournament.errors';
 import { NotFoundError } from '../../../shared/errors/common-errors';
-import { tournamentPhase } from '../domain/tournament-phase';
-
-function getTodayInTimezone(tz: string): string {
-  try {
-    const formatter = new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' });
-    return formatter.format(new Date());
-  } catch {
-    return new Date().toISOString().slice(0, 10);
-  }
-}
+import { getTodayInTimezone, tournamentPhase } from '../domain/tournament-phase';
 
 /** Minutes the IANA tz is ahead of UTC at the given instant. */
 function offsetMinutes(tz: string, at: Date): number {

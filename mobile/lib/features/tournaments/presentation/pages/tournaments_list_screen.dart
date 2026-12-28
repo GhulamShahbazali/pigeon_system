@@ -168,17 +168,6 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
           ),
         ],
       ),
-      floatingActionButton: FloatingActionButton.extended(
-        backgroundColor: AppColors.brand,
-        icon: const Icon(Icons.add, color: Colors.white),
-        label: Text(s.newTournament, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold)),
-        onPressed: () async {
-          final created = await context.push<bool>('/tournaments/create');
-          if (created == true) {
-            _fetchTournaments();
-          }
-        },
-      ),
     );
   }
 

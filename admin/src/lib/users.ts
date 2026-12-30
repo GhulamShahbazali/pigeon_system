@@ -1,6 +1,8 @@
 'use client';
 
 import { api } from './api';
+import type { AdminPost } from './posts';
+import type { TournamentRow } from './tournaments';
 
 export type UserFilter = 'people' | 'bots' | 'suspended' | 'all';
 export type ActivityKind = 'all' | 'tournaments' | 'posts' | 'records' | 'social';
@@ -70,6 +72,18 @@ export interface ActivityEvent {
   text: string | null;
   target_type: string | null;
   target_id: string | null;
+  /** What it is about; null when it no longer exists. */
+  post: AdminPost | null;
+  tournament: TournamentRow | null;
+  person: AdminUser | null;
+  record: {
+    total_pigeons: number;
+    returned: number;
+    is_live: boolean;
+    is_deleted: boolean;
+    like_count: number;
+    view_count: number;
+  } | null;
 }
 
 const at = (id: string) => `/admin/users/${id}`;

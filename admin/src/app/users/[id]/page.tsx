@@ -3,10 +3,11 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
+import ActivityFeed from '@/components/ActivityFeed';
 import PostList from '@/components/PostList';
 import UserActionDialog, { type UserAction } from '@/components/UserActionDialog';
 import { Avatar, Chips, Kind, Modal, UserState } from '@/components/ui';
-import { fmtAgo, fmtCount, fmtDate, fmtDateTime, fmtDay, fmtTime } from '@/lib/format';
+import { fmtAgo, fmtCount, fmtDate, fmtDateTime } from '@/lib/format';
 import { Users, type ActivityEvent, type ActivityKind, type AdminUserDetail } from '@/lib/users';
 
 type Tab = 'activity' | 'posts';
@@ -18,35 +19,6 @@ const KINDS: { value: ActivityKind; label: string }[] = [
   { value: 'records', label: 'Live records' },
   { value: 'social', label: 'Likes and follows' },
 ];
-
-const SAY: Record<string, string> = {
-  tournament_created: 'Created a tournament',
-  post_created: 'Posted',
-  went_live: 'Went live with a record',
-  liked_post: 'Liked a post',
-  liked_tournament: 'Liked a tournament',
-  followed: 'Followed',
-  got_warning: 'Got a warning',
-  got_message: 'Got a message',
-  got_update: 'Was asked to update',
-  read_warning: 'Tapped "I understand" on a warning',
-  read_message: 'Read a message',
-  read_update: 'Closed the update dialog',
-  suspended: 'Was suspended',
-  blocked: 'Was blocked',
-};
-const ADMIN_EVENTS = /^(got|read)_|^(suspended|blocked)$/;
-
-function eventText(e: ActivityEvent): string | null {
-  if (e.type === 'went_live') return `${e.text} pigeons`;
-  return e.text && e.text.length > 140 ? `${e.text.slice(0, 140)}…` : e.text;
-}
-
-function eventLink(e: ActivityEvent): string | null {
-  if (e.target_type === 'tournament') return `/tournaments/${e.target_id}`;
-  if (e.type === 'followed') return `/users/${e.target_id}`;
-  return null;
-}
 
 export default function UserPage() {
   const { id } = useParams<{ id: string }>();
@@ -77,7 +49,10 @@ export default function UserPage() {
     }
   }, [id, kind]);
   useEffect(() => void load(), [load]);
-  useEffect(() => void loadEvents(), [loadEvents]);
+  useEffect(() => {
+    setEvents(null);
+    void loadEvents();
+  }, [loadEvents]);
   useEffect(() => {
     if (!said) return;
     const t = setTimeout(() => setSaid(null), 4000);
@@ -187,37 +162,17 @@ export default function UserPage() {
           ) : (
             <>
               <Chips items={KINDS} value={kind} onChange={setKind} />
-              <div className="panel" style={{ marginTop: 16, padding: '6px 0 12px' }}>
-                {!events && <p className="empty">Loading…</p>}
-                {events?.length === 0 && <p className="empty">Nothing yet.</p>}
-                {events?.map((e, i) => {
-                  const day = fmtDay(e.at);
-                  const link = eventLink(e);
-                  const text = eventText(e);
-                  return (
-                    <div key={`${e.type}${e.target_id}${e.at}`}>
-                      {(i === 0 || fmtDay(events[i - 1].at) !== day) && <div className="day">{day}</div>}
-                      <div className={`event ${ADMIN_EVENTS.test(e.type) ? 'amber' : ''}`}>
-                        <b>{SAY[e.type] ?? e.type}</b>
-                        <span>
-                          {fmtTime(e.at)}
-                          {text && <> · {link ? <Link href={link}>{text}</Link> : text}</>}
-                        </span>
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
+              <ActivityFeed events={events} onChanged={() => run(async () => undefined, 'Done')} />
               {user.counts.records > user.counts.live_records && (
                 <p className="muted" style={{ marginTop: 10 }}>
-                  {user.counts.records - user.counts.live_records} private records are counted but not shown.
+                  Private records are counted but not shown: {user.counts.records - user.counts.live_records}.
                 </p>
               )}
             </>
           )}
         </div>
 
-        <div className="stack">
+        <div className="stack stay">
           {(openNotices.length > 0 || openReports.length > 0) && (
             <div className="panel">
               <h2>Open now</h2>

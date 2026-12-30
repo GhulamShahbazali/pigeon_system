@@ -69,6 +69,34 @@ function toOrganizer(o: Prisma.UserGetPayload<{ select: typeof ORGANIZER }>) {
   };
 }
 
+const LISTED = {
+  organizer: { select: ORGANIZER },
+  days: { select: { date: true }, orderBy: { dayNumber: 'asc' } },
+  _count: { select: { participants: { where: { deletedAt: null } } } },
+} satisfies Prisma.TournamentInclude;
+
+function toRow(t: Prisma.TournamentGetPayload<{ include: typeof LISTED }>) {
+  const now = getTodayInTimezone(t.organizer.timezone);
+  return {
+    id: t.id,
+    title: t.title,
+    cover_url: t.coverUrl,
+    phase: tournamentPhase(t.status, t.days, now),
+    start_date: ymd(t.startDate),
+    num_days: t.numDays,
+    days_flown: t.days.filter((d) => ymd(d.date) <= now).length,
+    pigeon_count: t.pigeonCount,
+    lofts: t._count.participants,
+    like_count: t.likeCount,
+    view_count: t.viewCount,
+    is_featured: !!t.featuredAt,
+    is_hidden: !!t.hiddenAt,
+    is_deleted: !!t.deletedAt,
+    organizer: toOrganizer(t.organizer),
+  };
+}
+export type AdminTournamentRow = ReturnType<typeof toRow>;
+
 function toChange(c: FlightChange, lofts: Map<string, string>, days: Map<string, number>) {
   return {
     id: c.id,
@@ -128,36 +156,22 @@ export class AdminTournamentsService {
         orderBy: [{ featuredAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
         skip: o.offset,
         take: o.limit,
-        include: {
-          organizer: { select: ORGANIZER },
-          days: { select: { date: true }, orderBy: { dayNumber: 'asc' } },
-          _count: { select: { participants: { where: { deletedAt: null } } } },
-        },
+        include: LISTED,
       }),
       ...names.map((f) => this.prisma.tournament.count({ where: where(f) })),
     ]);
     const counts = Object.fromEntries(names.map((f, i) => [f, totals[i]])) as Record<TournamentFilter, number>;
     return {
-      data: rows.map((t) => {
-        const now = getTodayInTimezone(t.organizer.timezone);
-        return {
-          id: t.id,
-          title: t.title,
-          cover_url: t.coverUrl,
-          phase: tournamentPhase(t.status, t.days, now),
-          start_date: ymd(t.startDate),
-          num_days: t.numDays,
-          days_flown: t.days.filter((d) => ymd(d.date) <= now).length,
-          pigeon_count: t.pigeonCount,
-          lofts: t._count.participants,
-          is_featured: !!t.featuredAt,
-          is_hidden: !!t.hiddenAt,
-          is_deleted: !!t.deletedAt,
-          organizer: toOrganizer(t.organizer),
-        };
-      }),
+      data: rows.map(toRow),
       meta: { offset: o.offset, limit: o.limit, total: counts[o.filter], counts },
     };
+  }
+
+  /** These tournaments, deleted ones too. */
+  async byIds(ids: string[]): Promise<Map<string, AdminTournamentRow>> {
+    if (!ids.length) return new Map();
+    const rows = await this.prisma.tournament.findMany({ where: { id: { in: ids } }, include: LISTED });
+    return new Map(rows.map((t) => [t.id, toRow(t)]));
   }
 
   async detail(id: string) {

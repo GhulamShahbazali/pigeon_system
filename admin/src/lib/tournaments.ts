@@ -26,6 +26,8 @@ export interface TournamentRow {
   days_flown: number;
   pigeon_count: number;
   lofts: number;
+  like_count: number;
+  view_count: number;
   is_featured: boolean;
   is_hidden: boolean;
   is_deleted: boolean;

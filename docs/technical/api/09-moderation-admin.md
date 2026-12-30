@@ -73,7 +73,7 @@ Lists return `meta: { offset, limit, total, counts }`, `counts` being the number
 |---------------|---|-------|
 | `GET users?filter=people\|bots\|suspended\|all&q=&offset=&limit=` | list | `q` matches name, username, email. `state`: `active` \| `suspended` (has an end) \| `blocked` |
 | `GET users/{id}` | user | with devices, counts, reports against them, notices, suspensions, notes |
-| `GET users/{id}/activity?kind=all\|tournaments\|posts\|records\|social` | events | newest 100; private records are left out (AD8) |
+| `GET users/{id}/activity?kind=all\|tournaments\|posts\|records\|social` | events | newest 100; private records are left out (AD8). Each has what it is about in full, as in the lists: `post`, `tournament`, `person` or `record`, else null; deleted ones are marked `is_deleted` |
 | `PATCH users/{id}` | `204` | `{ display_name, username, bio, city, photo_url }`, any of them |
 | `POST users/{id}/warn` | `201 { id }` | `{ title?, body, reason?, push=true }` → dialog closed only by "I understand" |
 | `POST users/{id}/message` | `201 { id }` | `{ title?, body, push=false }` → dialog with "OK" |

@@ -6,6 +6,8 @@ import { SessionsService } from '../../shared/auth/sessions.service';
 import { suspendedNow } from '../../shared/auth/suspension';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors/common-errors';
 import { NotificationsService } from '../notifications/notifications.service';
+import { AdminTournamentsService } from '../tournaments/admin/admin-tournaments.service';
+import { AdminPostsService } from './admin-posts.service';
 
 export type UserFilter = 'people' | 'bots' | 'suspended' | 'all';
 
@@ -74,14 +76,7 @@ export interface SuspendInput {
 
 export type ActivityKind = 'all' | 'tournaments' | 'posts' | 'records' | 'social';
 
-interface Event {
-  type: string;
-  at: string;
-  text: string | null;
-  target_type: string | null;
-  target_id: string | null;
-}
-
+/** Newest of each kind; the list shows the newest 100 of all. */
 const EVENTS = 40;
 const byNewest = { createdAt: 'desc' as const };
 
@@ -93,6 +88,8 @@ export class AdminUsersService {
     private readonly emit: EmitService,
     private readonly sessions: SessionsService,
     private readonly notifications: NotificationsService,
+    private readonly posts: AdminPostsService,
+    private readonly tournaments: AdminTournamentsService,
   ) {}
 
   async list(filter: UserFilter, q: string | undefined, offset: number, limit: number) {
@@ -218,10 +215,10 @@ export class AdminUsersService {
   }
 
   /** What they did, newest first. Private records are left out (AD8). */
-  async activity(id: string, kind: ActivityKind): Promise<Event[]> {
+  async activity(id: string, kind: ActivityKind) {
     const wants = (k: ActivityKind) => kind === 'all' || kind === k;
     const page = { orderBy: byNewest, take: EVENTS };
-    const ev = (type: string, at: Date, text: string | null, target_type: string, target_id: string): Event => ({
+    const ev = (type: string, at: Date, target_type: string, target_id: string, text: string | null = null) => ({
       type,
       at: at.toISOString(),
       text,
@@ -245,39 +242,48 @@ export class AdminUsersService {
       kind === 'all' ? this.prisma.userNotice.findMany({ where: { userId: id }, ...page }) : [],
       kind === 'all' ? this.prisma.userSuspension.findMany({ where: { userId: id }, ...page }) : [],
     ]);
-    const [likedPosts, likedTours, followed] = await Promise.all([
-      this.prisma.post.findMany({
-        where: { id: { in: postLikes.map((l) => l.postId) } },
-        select: { id: true, content: true },
-      }),
-      this.prisma.tournament.findMany({
-        where: { id: { in: tourLikes.map((l) => l.tournamentId) } },
-        select: { id: true, title: true },
-      }),
-      this.prisma.user.findMany({
-        where: { id: { in: follows.map((f) => f.followeeId) } },
-        select: { id: true, displayName: true },
-      }),
-    ]);
-    const postText = new Map(likedPosts.map((p) => [p.id, p.content]));
-    const tourTitle = new Map(likedTours.map((t) => [t.id, t.title]));
-    const name = new Map(followed.map((f) => [f.id, f.displayName]));
-
-    return [
-      ...tours.map((t) => ev('tournament_created', t.createdAt, t.title, 'tournament', t.id)),
-      ...posts.map((p) => ev('post_created', p.createdAt, p.content, 'post', p.id)),
-      ...records.map((r) => ev('went_live', r.wentLiveAt!, `${r.totalPigeons}`, 'record', r.id)),
-      ...postLikes.map((l) => ev('liked_post', l.createdAt, postText.get(l.postId) ?? null, 'post', l.postId)),
-      ...tourLikes.map((l) =>
-        ev('liked_tournament', l.createdAt, tourTitle.get(l.tournamentId) ?? null, 'tournament', l.tournamentId),
-      ),
-      ...follows.map((f) => ev('followed', f.createdAt, name.get(f.followeeId) ?? null, 'user', f.followeeId)),
-      ...notices.map((n) => ev(`got_${n.kind}`, n.createdAt, n.body, 'notice', n.id)),
-      ...notices.flatMap((n) => (n.ackedAt ? [ev(`read_${n.kind}`, n.ackedAt, n.title ?? n.body, 'notice', n.id)] : [])),
-      ...suspensions.map((s) => ev(s.suspendedUntil ? 'suspended' : 'blocked', s.createdAt, s.reason, 'user', id)),
+    const events = [
+      ...tours.map((t) => ev('tournament_created', t.createdAt, 'tournament', t.id)),
+      ...posts.map((p) => ev('post_created', p.createdAt, 'post', p.id)),
+      ...records.map((r) => ev('went_live', r.wentLiveAt!, 'record', r.id)),
+      ...postLikes.map((l) => ev('liked_post', l.createdAt, 'post', l.postId)),
+      ...tourLikes.map((l) => ev('liked_tournament', l.createdAt, 'tournament', l.tournamentId)),
+      ...follows.map((f) => ev('followed', f.createdAt, 'user', f.followeeId)),
+      ...notices.map((n) => ev(`got_${n.kind}`, n.createdAt, 'notice', n.id, n.body)),
+      ...notices.flatMap((n) => (n.ackedAt ? [ev(`read_${n.kind}`, n.ackedAt, 'notice', n.id, n.title ?? n.body)] : [])),
+      ...suspensions.map((s) => ev(s.suspendedUntil ? 'suspended' : 'blocked', s.createdAt, 'user', id, s.reason)),
     ]
       .sort((a, b) => b.at.localeCompare(a.at))
       .slice(0, 100);
+
+    // What each one is about, only for those that are shown.
+    const about = (type: string) => [...new Set(events.filter((e) => e.target_type === type).map((e) => e.target_id))];
+    const [postOf, tourOf, people] = await Promise.all([
+      this.posts.byIds(about('post')),
+      this.tournaments.byIds(about('tournament')),
+      this.prisma.user.findMany({ where: { id: { in: about('user') } }, select: listed }),
+    ]);
+    const personOf = new Map(people.map((u) => [u.id, toListed(u)]));
+    const recordOf = new Map(records.map((r) => [r.id, r]));
+    return events.map((e) => {
+      const r = e.type === 'went_live' ? recordOf.get(e.target_id) : undefined;
+      return {
+        ...e,
+        post: postOf.get(e.target_id) ?? null,
+        tournament: tourOf.get(e.target_id) ?? null,
+        person: e.type === 'followed' ? (personOf.get(e.target_id) ?? null) : null,
+        record: r
+          ? {
+              total_pigeons: r.totalPigeons,
+              returned: r.returnedCount,
+              is_live: r.status === 'open' && !r.deletedAt,
+              is_deleted: !!r.deletedAt,
+              like_count: r.likeCount,
+              view_count: r.viewCount,
+            }
+          : null,
+      };
+    });
   }
 
   // ---- actions ----

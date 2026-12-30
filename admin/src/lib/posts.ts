@@ -15,6 +15,7 @@ export interface AdminPost {
   is_pinned: boolean;
   is_hidden: boolean;
   is_reported: boolean;
+  is_deleted: boolean;
   created_at: string;
   author: { id: string; display_name: string; username: string; photo_url: string | null; is_bot: boolean };
 }

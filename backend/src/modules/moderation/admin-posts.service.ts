@@ -17,6 +17,34 @@ const CHANGES = {
 export type PostAction = keyof typeof CHANGES;
 export const POST_ACTIONS = Object.keys(CHANGES) as [PostAction, ...PostAction[]];
 
+const WITH_AUTHOR = {
+  author: { select: { id: true, displayName: true, username: true, photoUrl: true, isBot: true } },
+} satisfies Prisma.PostInclude;
+
+function toAdminPost(p: Prisma.PostGetPayload<{ include: typeof WITH_AUTHOR }>, isReported: boolean) {
+  return {
+    id: p.id,
+    content: p.content,
+    image_url: p.imageUrl,
+    like_count: p.likeCount,
+    view_count: p.viewCount,
+    share_count: p.shareCount,
+    is_pinned: !!p.pinnedAt,
+    is_hidden: !!p.hiddenUntil && p.hiddenUntil > new Date(),
+    is_reported: isReported,
+    is_deleted: !!p.deletedAt,
+    created_at: p.createdAt.toISOString(),
+    author: {
+      id: p.author.id,
+      display_name: p.author.displayName,
+      username: p.author.username,
+      photo_url: p.author.photoUrl,
+      is_bot: p.author.isBot,
+    },
+  };
+}
+export type AdminPost = ReturnType<typeof toAdminPost>;
+
 /** Every post by anyone, and what the SuperAdmin does with it. */
 @Injectable()
 export class AdminPostsService {
@@ -61,34 +89,30 @@ export class AdminPostsService {
         orderBy: [{ pinnedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
         skip: o.offset,
         take: o.limit,
-        include: { author: { select: { id: true, displayName: true, username: true, photoUrl: true, isBot: true } } },
+        include: WITH_AUTHOR,
       }),
       ...names.map((f) => this.prisma.post.count({ where: where(f) })),
     ]);
     const counts = Object.fromEntries(names.map((f, i) => [f, totals[i]])) as Record<PostFilter, number>;
     const isReported = new Set(reported);
     return {
-      data: rows.map((p) => ({
-        id: p.id,
-        content: p.content,
-        image_url: p.imageUrl,
-        like_count: p.likeCount,
-        view_count: p.viewCount,
-        share_count: p.shareCount,
-        is_pinned: !!p.pinnedAt,
-        is_hidden: !!p.hiddenUntil && p.hiddenUntil > new Date(),
-        is_reported: isReported.has(p.id),
-        created_at: p.createdAt.toISOString(),
-        author: {
-          id: p.author.id,
-          display_name: p.author.displayName,
-          username: p.author.username,
-          photo_url: p.author.photoUrl,
-          is_bot: p.author.isBot,
-        },
-      })),
+      data: rows.map((p) => toAdminPost(p, isReported.has(p.id))),
       meta: { offset: o.offset, limit: o.limit, total: counts[o.filter], counts },
     };
+  }
+
+  /** These posts, deleted ones too. */
+  async byIds(ids: string[]): Promise<Map<string, AdminPost>> {
+    if (!ids.length) return new Map();
+    const [rows, reports] = await Promise.all([
+      this.prisma.post.findMany({ where: { id: { in: ids } }, include: WITH_AUTHOR }),
+      this.prisma.report.findMany({
+        where: { targetType: 'post', status: 'open', targetId: { in: ids } },
+        select: { targetId: true },
+      }),
+    ]);
+    const reported = new Set(reports.map((r) => r.targetId));
+    return new Map(rows.map((p) => [p.id, toAdminPost(p, reported.has(p.id))]));
   }
 
   async act(adminId: string, id: string, action: PostAction): Promise<void> {

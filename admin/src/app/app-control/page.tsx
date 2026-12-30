@@ -3,6 +3,7 @@
 import { askFirst } from '@/components/ConfirmHost';
 import { useEffect, useState } from 'react';
 import PhonePreview from '@/components/PhonePreview';
+import UpdateReach from '@/components/UpdateReach';
 import { SwitchRow } from '@/components/ui';
 import { AppControl, type AppControlData, type AppSettings } from '@/lib/appControl';
 
@@ -104,6 +105,7 @@ export default function AppControlPage() {
           </div>
           {toggle('suggest_update', 'Suggest an update', 'Anyone older than the newest version. They can skip it.')}
           {toggle('force_update', 'Force an update', 'Older than the oldest allowed cannot open the app.')}
+          <UpdateReach settings={now} versions={saved.versions} />
           <label htmlFor="update_message">Update message</label>
           <textarea id="update_message" className="field" rows={2} maxLength={500} value={now.update_message ?? ''} onChange={(e) => set('update_message', e.target.value)} />
           {input('android_store_url', 'Android download link', 'https://')}

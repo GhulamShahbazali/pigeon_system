@@ -559,7 +559,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                               title: s.shareResult,
                               subtitle:
                                   s.wonWith(winner?.name ?? s.champion, tournament.title, winner?.formattedAverage ?? ''),
-                              standings: tournament.exportStandings(_standings),
+                              tournamentId: tournament.id,
                             );
                           },
                           borderRadius: BorderRadius.circular(16),

@@ -208,7 +208,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
         context,
         title: s.shareTournament,
         subtitle: t.title,
-        standings: t.exportStandings(_standings),
+        tournamentId: t.id,
       );
 
   void _openParticipantDetail(String participantId, String name, int rank) {

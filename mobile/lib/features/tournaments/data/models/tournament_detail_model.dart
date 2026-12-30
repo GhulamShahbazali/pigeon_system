@@ -1,4 +1,3 @@
-import '../record_exporter.dart';
 import 'tournament_card_model.dart';
 
 class TournamentDayModel {
@@ -197,15 +196,6 @@ class TournamentDetailModel {
           [],
     );
   }
-
-  StandingsExportData exportStandings(List<ParticipantRowModel> standings) => StandingsExportData(
-        tournamentTitle: title,
-        organizerName: organizer?.displayName ?? '',
-        rows: [
-          for (final p in standings)
-            (name: p.name, loftNumber: p.loftNumber, returnedCount: p.overallReturnedCount, totalSeconds: p.overallAvgSeconds),
-        ],
-      );
 
   String get formattedOverallAverage => formatHours(overallAvgSeconds);
 }

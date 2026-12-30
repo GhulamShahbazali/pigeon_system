@@ -1,10 +1,8 @@
-import 'package:excel/excel.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pigeon_system/core/notifications/notification_route.dart';
 import 'package:pigeon_system/core/utils/contact_launcher.dart';
 import 'package:pigeon_system/features/records/data/records_repository.dart';
-import 'package:pigeon_system/features/tournaments/data/record_exporter.dart';
 
 void main() {
   test('a notification opens what it is about', () {
@@ -48,35 +46,5 @@ void main() {
     });
     expect(record.landingAt(12, 30), DateTime(2026, 10, 15, 12, 30));
     expect(record.landingAt(1, 15), DateTime(2026, 10, 16, 1, 15));
-  });
-
-  group('standings export', () {
-    final data = StandingsExportData(
-      tournamentTitle: 'Azadi cup — 2026',
-      organizerName: 'شہباز',
-      rows: [
-        (name: 'Ali', loftNumber: 2, returnedCount: 3, totalSeconds: 48060),
-        (name: 'احمد', loftNumber: 1, returnedCount: 0, totalSeconds: null),
-      ],
-    );
-
-    test('text lists everyone in order', () {
-      expect(
-        RecordExporter.buildStandingsText(data),
-        allOf(contains('1. Ali (loft no. 2) — 13h 21m 0s (3 landed)'), contains('2. احمد (loft no. 1) — — (0 landed)')),
-      );
-    });
-
-    test('Excel holds the names and totals', () {
-      final sheet = Excel.decodeBytes(RecordExporter.buildStandingsExcel(data)!).tables.values.first;
-      final cells = sheet.rows.map((r) => r.map((c) => c?.value.toString()).toList()).toList();
-      expect(cells, contains(equals(['1', '2', 'Ali', '3', '13h 21m 0s'])));
-      expect(cells.last[2], 'احمد');
-    });
-
-    test('PDF is created', () async {
-      final bytes = await RecordExporter.buildStandingsPdf(data);
-      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
-    });
   });
 }

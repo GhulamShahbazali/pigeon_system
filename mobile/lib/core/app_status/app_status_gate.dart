@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../utils/store_link.dart';
 import '../localization/app_strings.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
@@ -76,8 +77,6 @@ class _DialogCard extends StatelessWidget {
 
   const _DialogCard({required this.dialog, required this.status, required this.onSignOut});
 
-  static const _androidStore = 'https://play.google.com/store/apps/details?id=com.pegions_fly.app.pegions_fly';
-
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -144,7 +143,7 @@ class _DialogCard extends StatelessWidget {
           AppButton(text: s.logOut, variant: AppButtonVariant.ghost, onPressed: onSignOut),
         ];
       case AppDialogType.update:
-        final url = dialog.url ?? (Theme.of(context).platform == TargetPlatform.iOS ? null : _androidStore);
+        final url = dialog.url ?? (Theme.of(context).platform == TargetPlatform.iOS ? null : playStoreUrl);
         return [
           if (url != null) AppButton(text: s.updateNow, onPressed: () => openLink(url)),
           if (dialog.dismissible) ...[

@@ -8,7 +8,6 @@ import '../../data/tournaments_repository.dart';
 import '../widgets/loft_name.dart';
 import '../widgets/tournament_contact_dialog.dart';
 import '../widgets/tournament_share_dialog.dart';
-import '../../data/record_exporter.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/logging/app_logger.dart';
 
@@ -142,32 +141,6 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
   }
 
   int? get _loftNumber => (_participant?['loft_number'] as num?)?.toInt();
-
-  ParticipantExportData _buildExportData(String name) {
-    return ParticipantExportData(
-      participantName: name,
-      loftNumber: _loftNumber,
-      rank: widget.rank,
-      overallAvgSeconds: _overallTotalSeconds,
-      overallReturnedCount: (_participant?['overall_returned_count'] as num?)?.toInt() ?? 0,
-      days: _days.map((d) {
-        final flights = ((d['flights'] as List?) ?? []).map((f) {
-          final m = f as Map<String, dynamic>;
-          return ExportFlight(
-            pigeonName: m['pigeon_name']?.toString() ?? s.pigeonLabel,
-            landingLabel: _formatLandingTime(m['landing_time']?.toString()),
-            durationSeconds: (m['duration_seconds'] as num?)?.toInt() ?? 0,
-          );
-        }).toList();
-        return ExportDay(
-          date: d['date']?.toString() ?? '',
-          avgSeconds: _sumFlights(d['flights'] as List?),
-          returnedCount: (d['returned_count'] as num?)?.toInt() ?? 0,
-          flights: flights,
-        );
-      }).toList(),
-    );
-  }
 
   String _formatLandingTime(String? iso) {
     if (iso == null || iso.isEmpty) return '--:--';
@@ -629,6 +602,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         title: Text(pName, style: AppTextStyles.h3),
         centerTitle: true,
         actions: [
+          if (widget.tournamentId case final tournamentId? when widget.participantId != null)
           IconButton(
             icon: const Icon(Icons.share_outlined, size: 20, color: AppColors.ink2),
             onPressed: () {
@@ -636,7 +610,8 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 context,
                 title: s.shareRecordOf(pName),
                 subtitle: s.shareRecordHint,
-                participant: _buildExportData(pName),
+                tournamentId: tournamentId,
+                participantId: widget.participantId,
               );
             },
           ),

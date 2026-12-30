@@ -649,13 +649,10 @@ class AppStrings {
   String get dialPad => _t('Dial pad', 'ڈائل پیڈ', 'डायल पैड', 'لوحة الاتصال');
   String get copyNumber => _t('Copy number', 'نمبر کاپی کریں', 'नंबर कॉपी करें', 'نسخ الرقم');
   String get fileNotCreated => _t('Could not create the file', 'فائل نہیں بن سکی', 'फ़ाइल नहीं बन सकी', 'تعذّر إنشاء الملف');
-  String get shareStandings => _t('Share standings', 'درجہ بندی شیئر کریں', 'रैंकिंग शेयर करें', 'مشاركة الترتيب');
   String get whatsAppAnywhere => _t('WhatsApp · anywhere', 'WhatsApp · کہیں بھی', 'WhatsApp · कहीं भी', 'واتساب · أي مكان');
-  String get exportStandings => _t('Export standings', 'درجہ بندی ایکسپورٹ کریں', 'रैंकिंग एक्सपोर्ट करें', 'تصدير الترتيب');
   String get pdfReport => _t('PDF report', 'PDF رپورٹ', 'PDF रिपोर्ट', 'تقرير PDF');
   String get excelSheet => _t('Excel spreadsheet', 'Excel شیٹ', 'Excel शीट', 'جدول Excel');
   String get textSummary => _t('Text summary', 'تحریری خلاصہ', 'टेक्स्ट सारांश', 'ملخص نصي');
-  String get copyOrSend => _t('copy / send', 'کاپی / بھیجیں', 'कॉपी / भेजें', 'نسخ / إرسال');
   String get imageCard => _t('Image card', 'تصویری کارڈ', 'इमेज कार्ड', 'بطاقة صورة');
 
   // Dialogs the admin panel puts in front of a person

@@ -228,7 +228,7 @@ Card shows: title, schedule summary, **overall total average**, like/view counts
 | X1 | Realtime transport | counts + notifications are **live** (Socket.io assumed) | 🟡 |
 | X2 | Notifications channel | push (FCM assumed) + in-app | 🟡 |
 | X3 | Media storage | images stored off-device (object storage) | 🟡 |
-| X4 | Dates & times | 12-hour time display; locale-aware dates | 🟡 |
+| X4 | Dates & times | 12-hour time display and clock (AM/PM), also on phones set to 24 hours; locale-aware dates | 🟡 |
 | X5 | Moderation outcomes | report → admin review → hide/remove/block | 🟡 |
 
 ---

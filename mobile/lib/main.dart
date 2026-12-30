@@ -16,6 +16,7 @@ import 'core/ads/ad_widgets.dart';
 import 'core/ads/ads_service.dart';
 import 'core/app_status/app_status_gate.dart';
 import 'core/app_status/app_status_service.dart';
+import 'core/widgets/twelve_hour_clock.dart';
 import 'features/auth/presentation/bloc/auth_state.dart';
 
 import 'core/localization/locale_cubit.dart';
@@ -67,7 +68,9 @@ class PigeonFlyApp extends StatelessWidget {
             builder: (context, child) {
               return Directionality(
                 textDirection: lang.direction,
-                child: _WithAppStatus(child: child ?? const SizedBox.shrink()),
+                child: TwelveHourClock(
+                  child: _WithAppStatus(child: child ?? const SizedBox.shrink()),
+                ),
               );
             },
           );

@@ -136,7 +136,7 @@ Card shows: title, schedule summary, **overall total average**, like/view counts
 | P6 | Follow author | shown if the author's account is followed by the viewer | ✅ |
 | P7 | Report | any user can **report** a post (goes to admin) | ✅ |
 | P8 | Hide | a user can **hide** a post from their own feed | ✅ |
-| P9 | Edit / delete own post | ❓ (assumed owner-only — confirm) | ❓ |
+| P9 | Edit / delete own post | its author only, from the ••• menu of the post: change the text or the photo, or delete it (soft delete). An edited text is checked like a new one | ✅ |
 | P10 | Feed model | public feed, Facebook-style engagement | 🟡 |
 | P11 | Feed ordering | ❓ chronological / ranked | ❓ |
 

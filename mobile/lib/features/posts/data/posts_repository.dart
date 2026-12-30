@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart';
 import '../../../core/network/api_client.dart';
 import '../../../core/result/result.dart';
 
@@ -30,6 +31,9 @@ class PostAuthorModel {
         'photo_url': photoUrl,
       };
 }
+
+/// The parts of a post its author can change.
+typedef PostContent = ({String id, String content, String? imageUrl});
 
 class PostModel {
   final String id;
@@ -72,6 +76,19 @@ class PostModel {
     );
   }
 
+  PostModel withContent(PostContent now) => PostModel(
+        id: id,
+        content: now.content,
+        imageUrl: now.imageUrl,
+        likeCount: likeCount,
+        shareCount: shareCount,
+        viewCount: viewCount,
+        isLiked: isLiked,
+        isHidden: isHidden,
+        author: author,
+        createdAt: createdAt,
+      );
+
   Map<String, dynamic> toJson() => {
         'id': id,
         'content': content,
@@ -89,6 +106,10 @@ class PostsRepository {
   final ApiClient _apiClient;
 
   PostsRepository(this._apiClient);
+
+  /// The post its author changed or deleted last, for the lists it is in.
+  /// Without a content it is gone.
+  final ValueNotifier<({String id, PostContent? now})?> changed = ValueNotifier(null);
 
   Future<Result<List<PostModel>>> getFeed({String tab = 'for_you', int limit = 50}) async {
     return _apiClient.get<List<PostModel>>(
@@ -120,6 +141,24 @@ class PostsRepository {
       data: {'content': content, if (imageUrl != null) 'image_url': imageUrl},
       fromJson: (data) => PostModel.fromJson(data as Map<String, dynamic>),
     );
+  }
+
+  /// Saves my own post. The answer says whether it now waits to be checked.
+  /// The server keeps the photo when none is sent.
+  Future<Result<bool>> updatePost(PostContent post) async {
+    final result = await _apiClient.patch<bool>(
+      '/posts/${post.id}',
+      data: {'content': post.content, if (post.imageUrl != null) 'image_url': post.imageUrl},
+      fromJson: (data) => (data as Map)['is_hidden'] == true,
+    );
+    if (result.isSuccess) changed.value = (id: post.id, now: post);
+    return result;
+  }
+
+  Future<Result<void>> deletePost(String id) async {
+    final result = await _apiClient.delete<void>('/posts/$id');
+    if (result.isSuccess) changed.value = (id: id, now: null);
+    return result;
   }
 
   /// Upload a post image and get back its absolute URL (reuses POST /media).

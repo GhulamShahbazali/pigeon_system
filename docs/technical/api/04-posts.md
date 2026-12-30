@@ -10,7 +10,7 @@ Facebook-style public feed (also the Home feed). Like / share / view / follow / 
 | `GET /v1/users/{id}/posts` | session | `?limit` → `{ data:[post] }` | a single author's posts, newest first, with the viewer's `is_liked` annotated (batched). Powers the profile "Posts" list (own or another user) |
 | `GET /v1/posts/{id}` | session | → `{ post }` | records dedup view |
 | `POST /v1/posts` | session | `{ content?, image_upload_id? }` → `201 {post}` | rate 60/h; profanity backstop; `post.new`→`feed:global`. Idempotency-Key |
-| `PATCH /v1/posts/{id}` | session | `{ content?, image_upload_id? }` → `{post}` | author only |
+| `PATCH /v1/posts/{id}` | session | `{ content?, image_url? }` → `{post}` | author only; what is not sent stays (a photo can be replaced, not removed); the answer has no `author` |
 | `DELETE /v1/posts/{id}` | session | `204` | author only; soft delete |
 | `POST /v1/posts/{id}/like` / `DELETE` | session | `204` | `like_count` atomic; `post.counts` debounced; like → notification |
 | `POST /v1/posts/{id}/share` | session | `204` | `share_count`++ |

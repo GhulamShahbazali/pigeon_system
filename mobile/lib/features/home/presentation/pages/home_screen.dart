@@ -83,6 +83,19 @@ class _HomeScreenState extends State<HomeScreen> {
     super.initState();
     _init();
     _setupRealtime();
+    _postsRepo.changed.addListener(_onPostChanged);
+  }
+
+  /// I changed or deleted one of my posts, on whichever screen.
+  void _onPostChanged() {
+    final change = _postsRepo.changed.value;
+    if (change == null || !mounted) return;
+    setState(() {
+      _posts = [
+        for (final p in _posts)
+          if (p.id != change.id) p else if (change.now case final now?) p.withContent(now),
+      ];
+    });
   }
 
   /// Stale-while-revalidate: paint last-seen cached content instantly, then
@@ -136,6 +149,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   @override
   void dispose() {
+    _postsRepo.changed.removeListener(_onPostChanged);
     _socket.off('post.new');
     _socket.off('post.counts');
     super.dispose();

@@ -435,6 +435,13 @@ class AppStrings {
   String get you => _t('You', 'آپ', 'आप', 'أنت');
   String get postTitle => _t('Post', 'پوسٹ', 'पोस्ट', 'منشور');
   String get postNotPublished => _t('Could not publish post', 'پوسٹ شائع نہیں ہو سکی', 'पोस्ट प्रकाशित नहीं हो सकी', 'تعذّر نشر المنشور');
+  String get editPost => _t('Edit post', 'پوسٹ میں ترمیم', 'पोस्ट संपादित करें', 'تعديل المنشور');
+  String get postSaved => _t('Post saved', 'پوسٹ محفوظ ہو گئی', 'पोस्ट सहेजी गई', 'تم حفظ المنشور');
+  String get postNotSaved => _t('Could not save the post', 'پوسٹ محفوظ نہیں ہو سکی', 'पोस्ट सहेजी नहीं जा सकी', 'تعذّر حفظ المنشور');
+  String get deletePost => _t('Delete post', 'پوسٹ حذف کریں', 'पोस्ट हटाएँ', 'حذف المنشور');
+  String get deletePostQuestion => _t('Delete this post?', 'یہ پوسٹ حذف کریں؟', 'यह पोस्ट हटाएँ?', 'حذف هذا المنشور؟');
+  String get deletePostExplain => _t('It will disappear for everyone.', 'یہ سب کے لیے غائب ہو جائے گی۔', 'यह सबके लिए गायब हो जाएगी।', 'سيختفي لدى الجميع.');
+  String get postDeleted => _t('Post deleted', 'پوسٹ حذف ہو گئی', 'पोस्ट हट गई', 'تم حذف المنشور');
   String get postHidden => _t('Post hidden from your feed', 'پوسٹ آپ کی فیڈ سے چھپا دی گئی', 'पोस्ट आपकी फ़ीड से छिपा दी गई', 'أُخفي المنشور من صفحتك');
   String get reported => _t('Thanks, we will look into it', 'شکریہ، ہم اسے دیکھیں گے', 'धन्यवाद, हम इसे देखेंगे', 'شكرًا، سننظر في الأمر');
   String get underReview => _t('We are checking it. Others will see it after that.', 'ہم اسے دیکھ رہے ہیں۔ اس کے بعد یہ سب کو نظر آئے گا۔', 'हम इसे देख रहे हैं। इसके बाद यह सबको दिखेगा।', 'نحن نراجعه. سيظهر للآخرين بعد ذلك.');

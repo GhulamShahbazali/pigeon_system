@@ -1,6 +1,8 @@
 import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
@@ -11,8 +13,11 @@ import '../../../settings/data/user_repository.dart';
 import '../../data/posts_repository.dart';
 import '../widgets/full_photo.dart';
 
+/// Writes a new post, or changes [post]: then it closes with what was saved.
 class CreatePostScreen extends StatefulWidget {
-  const CreatePostScreen({super.key});
+  final PostContent? post;
+
+  const CreatePostScreen({super.key, this.post});
 
   @override
   State<CreatePostScreen> createState() => _CreatePostScreenState();
@@ -21,7 +26,7 @@ class CreatePostScreen extends StatefulWidget {
 class _CreatePostScreenState extends State<CreatePostScreen> {
   final PostsRepository _postsRepo = sl<PostsRepository>();
   final UserRepository _userRepo = sl<UserRepository>();
-  final _contentController = TextEditingController();
+  late final _contentController = TextEditingController(text: widget.post?.content);
   File? _selectedImage;
   bool _isPublishing = false;
 
@@ -86,6 +91,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       }
     }
 
+    final post = widget.post;
+    if (post != null) return _save((id: post.id, content: content, imageUrl: imageUrl ?? post.imageUrl));
+
     final res = await _postsRepo.createPost(content: content, imageUrl: imageUrl);
     if (!mounted) return;
     setState(() => _isPublishing = false);
@@ -101,8 +109,24 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     }
   }
 
+  Future<void> _save(PostContent post) async {
+    final s = AppStrings.current;
+    final result = await _postsRepo.updatePost(post);
+    if (!mounted) return;
+    setState(() => _isPublishing = false);
+    final messenger = ScaffoldMessenger.of(context);
+    switch (result) {
+      case Success(data: final isHidden):
+        messenger.showSnackBar(SnackBar(content: Text(isHidden ? s.underReview : s.postSaved)));
+        Navigator.of(context).pop(post);
+      case FailureResult(:final message):
+        messenger.showSnackBar(SnackBar(content: Text(message.isEmpty ? s.postNotSaved : message)));
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final savedPhoto = AppEnv.resolveMediaUrl(widget.post?.imageUrl) ?? '';
     final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
@@ -114,14 +138,14 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(s.newPostTitle, style: AppTextStyles.h3),
+        title: Text(widget.post == null ? s.newPostTitle : s.editPost, style: AppTextStyles.h3),
         centerTitle: true,
         actions: [
           Padding(
             padding: const EdgeInsets.only(right: 16),
             child: Center(
               child: AppButton(
-                text: s.publish,
+                text: widget.post == null ? s.publish : s.save,
                 isFullWidth: false,
                 height: 38,
                 isLoading: _isPublishing,
@@ -215,12 +239,16 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                           ),
                         ],
                       )
-                    else
+                    else ...[
+                      if (savedPhoto.isNotEmpty) ...[
+                        FullPhoto(image: NetworkImage(savedPhoto), name: savedPhoto),
+                        const SizedBox(height: 12),
+                      ],
                       InkWell(
                         onTap: _pickPhoto,
                         borderRadius: BorderRadius.circular(16),
                         child: Container(
-                          height: 100,
+                          height: savedPhoto.isEmpty ? 100 : 52,
                           decoration: BoxDecoration(
                             color: AppColors.soft,
                             borderRadius: BorderRadius.circular(16),
@@ -232,11 +260,12 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                             children: [
                               const Icon(Icons.image_outlined, size: 24, color: AppColors.brand),
                               const SizedBox(width: 8),
-                              Text(s.addPhoto, style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
+                              Text(savedPhoto.isEmpty ? s.addPhoto : s.changePhoto, style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
                             ],
                           ),
                         ),
                       ),
+                    ],
                   ],
                 ),
               ),
@@ -248,7 +277,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
               child: AppButton(
-                text: _isPublishing ? s.publishing : s.publishPost,
+                text: widget.post == null
+                    ? (_isPublishing ? s.publishing : s.publishPost)
+                    : (_isPublishing ? s.savingLabel : s.saveChanges),
                 isFullWidth: true,
                 isLoading: _isPublishing,
                 onPressed: _publish,

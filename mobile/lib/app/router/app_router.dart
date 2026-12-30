@@ -115,6 +115,10 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const CreatePostScreen(),
     ),
     GoRoute(
+      path: '/posts/edit',
+      builder: (context, state) => CreatePostScreen(post: state.extra! as PostContent),
+    ),
+    GoRoute(
       path: '/posts/detail',
       builder: (context, state) {
         return PostDetailScreen.of(context, state.extra! as PostModel);

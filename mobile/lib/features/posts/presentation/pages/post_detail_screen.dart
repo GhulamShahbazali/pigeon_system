@@ -74,6 +74,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   late int _likeCount;
   late int _shareCount = widget.shares;
   late String _views = widget.views;
+  late String _content = widget.content;
+  late String? _imageUrl = widget.imageUrl;
 
   /// Null until known: whether this is my own post, and whether I follow its author.
   bool? _isMine;
@@ -111,6 +113,8 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       _likeCount = post.likeCount;
       _shareCount = post.shareCount;
       _views = post.viewCount.toString();
+      _content = post.content;
+      _imageUrl = post.imageUrl;
     });
   }
 
@@ -149,7 +153,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
   }
 
   Future<void> _share() async {
-    final text = [widget.content.trim(), '— ${widget.authorName} on PigeonFly']
+    final text = [_content.trim(), '— ${widget.authorName} on PigeonFly']
         .where((line) => line.isNotEmpty)
         .join('\n\n');
     final shared = await Share.share(text);
@@ -170,16 +174,58 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     Navigator.of(context).pop(true); // the feed drops it
   }
 
+  Future<void> _edit() async {
+    final saved = await context.push<PostContent>(
+      '/posts/edit',
+      extra: (id: widget.postId, content: _content, imageUrl: _imageUrl),
+    );
+    if (saved == null || !mounted) return;
+    setState(() {
+      _content = saved.content;
+      _imageUrl = saved.imageUrl;
+    });
+  }
+
+  Future<void> _delete() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.deletePostQuestion),
+        content: Text(s.deletePostExplain),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.delete, style: const TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    final result = await _postsRepo.deletePost(widget.postId);
+    if (!mounted) return;
+    if (result case FailureResult(:final message)) {
+      _showMessage(message);
+      return;
+    }
+    _showMessage(s.postDeleted);
+    Navigator.of(context).pop(true);
+  }
+
   Future<void> _openOptions() async {
     final option = await showPostOptions(
       context,
       authorName: widget.authorName,
-      isMine: _isMine ?? true,
+      isMine: _isMine,
       isFollowing: _isFollowing ?? false,
     );
     if (option == null || !mounted) return;
     final id = widget.postId;
     switch (option) {
+      case PostOption.edit:
+        await _edit();
+      case PostOption.delete:
+        await _delete();
       case PostOption.hide:
         await _hide(id);
       case PostOption.follow:
@@ -291,22 +337,22 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
             ),
 
             // Content text
-            if (widget.content.isNotEmpty)
+            if (_content.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
                 child: Text(
-                  widget.content,
+                  _content,
                   style: AppTextStyles.body.copyWith(color: AppColors.ink, height: 1.45),
                 ),
               ),
 
             // Media Preview — show actual image if available
-            if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
+            if (_imageUrl case final url? when url.isNotEmpty)
               Padding(
                 padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                 child: FullPhoto(
-                  image: NetworkImage(AppEnv.resolveMediaUrl(widget.imageUrl)!),
-                  name: widget.imageUrl!,
+                  image: NetworkImage(AppEnv.resolveMediaUrl(url)!),
+                  name: url,
                 ),
               )
             else

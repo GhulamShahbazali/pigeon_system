@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { mediaSrc } from '@/lib/api';
 import { fmtCount, fmtDateTime } from '@/lib/format';
 import { Posts, type AdminPost, type PostAction } from '@/lib/posts';
-import { askFirst } from './Confirm';
+import { askFirst } from './ConfirmHost';
 import { Avatar, Kind, Modal } from './ui';
 
 /** Pin, hide, show again and delete. */

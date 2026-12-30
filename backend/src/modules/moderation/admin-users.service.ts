@@ -5,6 +5,7 @@ import { EmitService } from '../../shared/socket/emit.service';
 import { SessionsService } from '../../shared/auth/sessions.service';
 import { suspendedNow } from '../../shared/auth/suspension';
 import { ConflictError, ForbiddenError, NotFoundError } from '../../shared/errors/common-errors';
+import { RECORD_PARTS, toAdminRecord } from '../admin/records-admin.service';
 import { NotificationsService } from '../notifications/notifications.service';
 import { AdminTournamentsService } from '../tournaments/admin/admin-tournaments.service';
 import { AdminPostsService } from './admin-posts.service';
@@ -234,6 +235,7 @@ export class AdminUsersService {
             where: { userId: id, privacy: 'live', wentLiveAt: { not: null } },
             orderBy: { wentLiveAt: 'desc' },
             take: EVENTS,
+            include: RECORD_PARTS,
           })
         : [],
       wants('social') ? this.prisma.postLike.findMany({ where: { userId: id }, ...page }) : [],
@@ -272,16 +274,7 @@ export class AdminUsersService {
         post: postOf.get(e.target_id) ?? null,
         tournament: tourOf.get(e.target_id) ?? null,
         person: e.type === 'followed' ? (personOf.get(e.target_id) ?? null) : null,
-        record: r
-          ? {
-              total_pigeons: r.totalPigeons,
-              returned: r.returnedCount,
-              is_live: r.status === 'open' && !r.deletedAt,
-              is_deleted: !!r.deletedAt,
-              like_count: r.likeCount,
-              view_count: r.viewCount,
-            }
-          : null,
+        record: r ? toAdminRecord(r) : null,
       };
     });
   }

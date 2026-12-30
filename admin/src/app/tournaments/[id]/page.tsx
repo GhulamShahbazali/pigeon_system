@@ -3,7 +3,7 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
-import { askFirst } from '@/components/Confirm';
+import { askFirst } from '@/components/ConfirmHost';
 import UserActionDialog, { type UserAction } from '@/components/UserActionDialog';
 import History from '@/components/tournament/History';
 import Problems from '@/components/tournament/Problems';

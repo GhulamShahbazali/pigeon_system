@@ -17,6 +17,43 @@ const FILTERS: Record<RecordFilter, Prisma.PersonalRecordWhereInput> = {
   bots: { user: { isBot: true } },
 };
 
+/** What [toAdminRecord] needs to be loaded with a record. */
+export const RECORD_PARTS = {
+  user: { select: { id: true, displayName: true, username: true, photoUrl: true, isBot: true, timezone: true } },
+  pigeons: { orderBy: { landingTime: 'asc' }, select: { id: true, pigeonName: true, landingTime: true, durationSeconds: true } },
+} satisfies Prisma.PersonalRecordInclude;
+
+export function toAdminRecord(r: Prisma.PersonalRecordGetPayload<{ include: typeof RECORD_PARTS }>) {
+  return {
+    id: r.id,
+    date: r.recordDate.toISOString().slice(0, 10),
+    fly_time: r.flyTime,
+    is_live: r.status === 'open' && !r.deletedAt,
+    is_deleted: !!r.deletedAt,
+    went_live_at: r.wentLiveAt?.toISOString() ?? null,
+    ended_at: r.endedAt?.toISOString() ?? null,
+    total_pigeons: r.totalPigeons,
+    returned: r.returnedCount,
+    average_seconds: r.totalAvgSeconds,
+    view_count: r.viewCount,
+    like_count: r.likeCount,
+    timezone: r.user.timezone ?? 'Asia/Karachi',
+    user: {
+      id: r.user.id,
+      display_name: r.user.displayName,
+      username: r.user.username,
+      photo_url: r.user.photoUrl,
+      is_bot: r.user.isBot,
+    },
+    pigeons: r.pigeons.map((p) => ({
+      id: p.id,
+      name: p.pigeonName,
+      landing_time: p.landingTime.toISOString(),
+      duration_seconds: p.durationSeconds,
+    })),
+  };
+}
+
 @Injectable()
 export class RecordsAdminService {
   constructor(
@@ -36,43 +73,14 @@ export class RecordsAdminService {
         orderBy: [{ wentLiveAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
         skip: offset,
         take: limit,
-        include: {
-          user: { select: { id: true, displayName: true, username: true, photoUrl: true, isBot: true, timezone: true } },
-          pigeons: { orderBy: { landingTime: 'asc' }, select: { id: true, pigeonName: true, landingTime: true, durationSeconds: true } },
-        },
+        include: RECORD_PARTS,
       }),
       this.prisma.personalRecord.count({ where: { deletedAt: null, privacy: 'private' } }),
       ...RECORD_FILTERS.map((f) => this.prisma.personalRecord.count({ where: where(f) })),
     ]);
     const counts = Object.fromEntries(RECORD_FILTERS.map((f, i) => [f, totals[i]])) as Record<RecordFilter, number>;
     return {
-      data: rows.map((r) => ({
-        id: r.id,
-        date: r.recordDate.toISOString().slice(0, 10),
-        fly_time: r.flyTime,
-        is_live: r.status === 'open',
-        went_live_at: r.wentLiveAt?.toISOString() ?? null,
-        ended_at: r.endedAt?.toISOString() ?? null,
-        total_pigeons: r.totalPigeons,
-        returned: r.returnedCount,
-        average_seconds: r.totalAvgSeconds,
-        view_count: r.viewCount,
-        like_count: r.likeCount,
-        timezone: r.user.timezone ?? 'Asia/Karachi',
-        user: {
-          id: r.user.id,
-          display_name: r.user.displayName,
-          username: r.user.username,
-          photo_url: r.user.photoUrl,
-          is_bot: r.user.isBot,
-        },
-        pigeons: r.pigeons.map((p) => ({
-          id: p.id,
-          name: p.pigeonName,
-          landing_time: p.landingTime.toISOString(),
-          duration_seconds: p.durationSeconds,
-        })),
-      })),
+      data: rows.map(toAdminRecord),
       meta: { offset, limit, total: counts[filter], counts, private_count: privateCount },
     };
   }

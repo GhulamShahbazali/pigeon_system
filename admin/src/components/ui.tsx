@@ -168,7 +168,7 @@ export function Confirm(p: { title: string; text: string; button: string; danger
       onClose={p.onClose}
       footer={
         <>
-          <button type="button" className="btn ghost sm" onClick={p.onClose}>Cancel</button>
+          <button type="button" className="btn ghost sm" autoFocus onClick={p.onClose}>Cancel</button>
           {p.other && <button type="button" className="btn ghost sm" onClick={p.other.onClick}>{p.other.label}</button>}
           <button type="button" className={`btn sm ${p.danger ? 'red' : ''}`} onClick={p.onYes}>{p.button}</button>
         </>

@@ -43,7 +43,7 @@ export default function PostList({ author, q = '' }: { author?: string; q?: stri
       {error && <div className="err" style={{ marginTop: 14 }}>{error}</div>}
       {!page && !error && <p className="muted" style={{ marginTop: 18 }}>Loading…</p>}
       {page?.data.length === 0 && <p className="empty">{q ? `No posts match "${q}".` : 'No posts here.'}</p>}
-      <div className="fgrid" style={{ marginTop: 16 }}>
+      <div className={`fgrid ${author ? 'fill' : ''}`} style={{ marginTop: 16 }}>
         {page?.data.map((p) => (
           <PostCard key={p.id} post={p} onOpen={() => setOpen(p)}>
             <PostActions post={p} onDone={load} onError={setError} />

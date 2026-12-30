@@ -1,6 +1,6 @@
 'use client';
 
-import { askFirst } from '@/components/Confirm';
+import { askFirst } from '@/components/ConfirmHost';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';

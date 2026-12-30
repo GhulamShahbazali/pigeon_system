@@ -1,6 +1,6 @@
 'use client';
 
-import { askFirst } from '@/components/Confirm';
+import { askFirst } from '@/components/ConfirmHost';
 import { useEffect, useState } from 'react';
 import PhonePreview from '@/components/PhonePreview';
 import { SwitchRow } from '@/components/ui';

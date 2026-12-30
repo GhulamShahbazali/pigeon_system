@@ -1,5 +1,6 @@
 'use client';
 
+import type { FlightRecord } from './admin';
 import { api } from './api';
 import type { AdminPost } from './posts';
 import type { TournamentRow } from './tournaments';
@@ -76,14 +77,7 @@ export interface ActivityEvent {
   post: AdminPost | null;
   tournament: TournamentRow | null;
   person: AdminUser | null;
-  record: {
-    total_pigeons: number;
-    returned: number;
-    is_live: boolean;
-    is_deleted: boolean;
-    like_count: number;
-    view_count: number;
-  } | null;
+  record: FlightRecord | null;
 }
 
 const at = (id: string) => `/admin/users/${id}`;

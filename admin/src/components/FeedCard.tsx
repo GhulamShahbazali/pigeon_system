@@ -6,7 +6,8 @@ import { mediaSrc } from '@/lib/api';
 import { fmtAgo, fmtCalendar, fmtCount } from '@/lib/format';
 import type { AdminPost } from '@/lib/posts';
 import { PHASE, type TournamentRow } from '@/lib/tournaments';
-import type { ActivityEvent, AdminUser } from '@/lib/users';
+import type { FlightRecord } from '@/lib/admin';
+import type { AdminUser } from '@/lib/users';
 import { Avatar } from './ui';
 
 const ICONS = {
@@ -31,7 +32,7 @@ interface Tag {
 
 /**
  * The card of the app: a photo with the name over it, a line of details, then
- * likes and views. [what] says why it is in the list.
+ * likes and views. [what] says why it is in the list. A click anywhere on it opens it.
  */
 function FeedCard(p: {
   tone: 'sky' | 'dusk';
@@ -62,7 +63,7 @@ function FeedCard(p: {
           // eslint-disable-next-line @next/next/no-img-element
           <img src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
         ) : (
-          <svg className="bird" viewBox="0 0 24 24" aria-hidden><path d="M2.6 13.4c4.7.5 8.2-1 10.6-4.5.7-1 2.2-.8 2.3.5.1 1-.5 1.9-1.4 2.6 1.9.2 3.5-.5 5-1.9-.2 3.3-2.6 6-6.1 6.8l.9 3.3-4.4-2.3c-3.3-.3-6-2.2-6.9-4.6Z" /></svg>
+          <svg className="fbird" viewBox="0 0 24 24" aria-hidden><path d="M2.6 13.4c4.7.5 8.2-1 10.6-4.5.7-1 2.2-.8 2.3.5.1 1-.5 1.9-1.4 2.6 1.9.2 3.5-.5 5-1.9-.2 3.3-2.6 6-6.1 6.8l.9 3.3-4.4-2.3c-3.3-.3-6-2.2-6.9-4.6Z" /></svg>
         )}
         {!!p.tags?.length && <span className="ftags">{p.tags.map((t) => <em key={t.label} className={`tag ${t.tone}`}>{t.label}</em>)}</span>}
         {p.face && <Avatar name={p.face.display_name} url={p.face.photo_url} size={46} />}
@@ -164,10 +165,11 @@ export function PersonCard({ person: u, what }: { person: AdminUser; what?: Reac
   );
 }
 
-export function RecordCard({ record: r, what }: { record: NonNullable<ActivityEvent['record']>; what?: React.ReactNode }) {
+export function RecordCard({ record: r, what, onOpen }: { record: FlightRecord; what?: React.ReactNode; onOpen: () => void }) {
   return (
     <FeedCard
       what={what}
+      onOpen={onOpen}
       tone="dusk"
       photo={null}
       title={`${many(r.total_pigeons, 'pigeon')} flown`}

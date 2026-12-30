@@ -24,6 +24,7 @@ export interface FlightRecord {
   date: string;
   fly_time: string;
   is_live: boolean;
+  is_deleted: boolean;
   went_live_at: string | null;
   ended_at: string | null;
   total_pigeons: number;

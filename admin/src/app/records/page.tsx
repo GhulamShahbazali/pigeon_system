@@ -2,9 +2,10 @@
 
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
+import { RecordPigeons } from '@/components/RecordDialog';
 import { Avatar, Chips, Confirm, Kind, Pager, SearchBox } from '@/components/ui';
 import { Records, type FlightRecord, type RecordFilter } from '@/lib/admin';
-import { fmtCalendar, fmtClock, fmtCount, fmtFlew, fmtTimeIn } from '@/lib/format';
+import { fmtCalendar, fmtClock, fmtCount } from '@/lib/format';
 import { useAdminPage } from '@/lib/useAdminPage';
 
 const PAGE = 30;
@@ -64,15 +65,7 @@ export default function RecordsPage() {
             </div>
             {open === r.id && (
               <div className="loftbody">
-                <p className="muted">
-                  {r.returned} of {r.total_pigeons} home{r.average_seconds ? `, average ${fmtFlew(r.average_seconds)}` : ''}. {fmtCount(r.view_count)} views, {fmtCount(r.like_count)} likes.
-                </p>
-                {r.pigeons.map((p) => (
-                  <div key={p.id} className="kv">
-                    <b>{p.name}</b>
-                    <span className="num">{fmtTimeIn(p.landing_time, r.timezone)}, flew {fmtFlew(p.duration_seconds)}</span>
-                  </div>
-                ))}
+                <RecordPigeons record={r} />
               </div>
             )}
           </div>

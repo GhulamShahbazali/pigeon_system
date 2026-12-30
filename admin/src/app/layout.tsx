@@ -1,5 +1,5 @@
 import './globals.css';
-import ConfirmHost from '@/components/Confirm';
+import ConfirmHost from '@/components/ConfirmHost';
 import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {

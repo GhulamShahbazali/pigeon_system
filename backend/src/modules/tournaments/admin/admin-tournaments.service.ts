@@ -37,6 +37,8 @@ const STATES = {
   reopen: { status: 'active' },
   feature: { featuredAt: new Date(0) },
   unfeature: { featuredAt: null },
+  hide: { hiddenAt: new Date(0), featuredAt: null },
+  show: { hiddenAt: null },
   delete: { deletedAt: new Date(0), featuredAt: null },
   restore: { deletedAt: null },
 } satisfies Partial<Record<AdminActionType, Prisma.TournamentUpdateInput>>;
@@ -149,6 +151,7 @@ export class AdminTournamentsService {
           pigeon_count: t.pigeonCount,
           lofts: t._count.participants,
           is_featured: !!t.featuredAt,
+          is_hidden: !!t.hiddenAt,
           is_deleted: !!t.deletedAt,
           organizer: toOrganizer(t.organizer),
         };
@@ -241,6 +244,7 @@ export class AdminTournamentsService {
       phase: tournamentPhase(t.status, t.days, today),
       is_ended: t.status === 'completed',
       is_featured: !!t.featuredAt,
+      is_hidden: !!t.hiddenAt,
       is_deleted: !!t.deletedAt,
       has_results: flights.length > 0,
       like_count: t.likeCount,
@@ -386,6 +390,7 @@ export class AdminTournamentsService {
   async act(adminId: string, id: string, action: TournamentAction, note?: string): Promise<void> {
     const data: Prisma.TournamentUpdateInput = { ...STATES[action] };
     if (action === 'feature') data.featuredAt = new Date();
+    if (action === 'hide') data.hiddenAt = new Date();
     if (action === 'delete') data.deletedAt = new Date();
     const done = await this.prisma.tournament.updateMany({
       where: { id, deletedAt: action === 'restore' ? { not: null } : null },

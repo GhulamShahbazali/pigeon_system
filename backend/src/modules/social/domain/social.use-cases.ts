@@ -3,12 +3,14 @@ import { ISocialRepository, SOCIAL_REPOSITORY, UpdateProfileInput } from './soci
 import { Err, Ok, Result } from '../../../shared/result/result';
 import { BlockedError, ConflictError, NotFoundError } from '../../../shared/errors/common-errors';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { SafetyService } from '../../safety/safety.service';
 
 @Injectable()
 export class SocialUseCases {
   constructor(
     @Inject(SOCIAL_REPOSITORY) private readonly repo: ISocialRepository,
     private readonly notifications: NotificationsService,
+    private readonly safety: SafetyService,
   ) {}
 
   async profileById(id: string, viewerId: string): Promise<Result<any>> {
@@ -20,6 +22,7 @@ export class SocialUseCases {
     return v ? Ok(v) : Err(new NotFoundError('user'));
   }
   async updateProfile(userId: string, input: UpdateProfileInput) {
+    await this.safety.refuse(userId, [input.displayName, input.username, input.bio].filter(Boolean).join('\n'));
     // Username is unique and case-insensitive: normalize, and reject if another
     // user already holds it (clear field error instead of a raw DB conflict).
     if (input.username) {

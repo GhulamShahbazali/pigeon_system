@@ -93,6 +93,7 @@ export default function TournamentPage() {
             <h1>{t.title}</h1>
             <span className={`tag ${t.is_deleted ? 'bad' : PHASE[t.phase].tone}`}>{t.is_deleted ? 'Deleted' : PHASE[t.phase].label}</span>
             {t.is_featured && <span className="tag blue">Featured</span>}
+            {t.is_hidden && <span className="tag amber">Hidden</span>}
             <Kind bot={t.organizer.is_bot} />
           </div>
           <p>
@@ -106,6 +107,9 @@ export default function TournamentPage() {
                 <button className="btn ghost sm" onClick={() => setOpen({ what: 'edit' })}>Edit</button>
                 <button className="btn ghost sm" disabled={busy} onClick={() => (t.is_featured ? act('unfeature', 'Not featured any more') : act('feature', 'It now shows first in the app'))}>
                   {t.is_featured ? 'Stop featuring' : 'Feature'}
+                </button>
+                <button className="btn ghost sm" disabled={busy} onClick={() => (t.is_hidden ? act('show', 'It shows in the app again') : act('hide', 'Only the organizer sees it now'))}>
+                  {t.is_hidden ? 'Show' : 'Hide'}
                 </button>
                 {!t.organizer.is_admin && !t.organizer.is_bot && (
                   <>

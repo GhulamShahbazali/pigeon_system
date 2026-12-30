@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
 import '../../../../config/env/app_env.dart';
+import '../../../../core/widgets/options_sheet.dart';
+import '../../../../core/widgets/report.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/local_storage/secure_storage_service.dart';
 import '../../../../core/network/socket_service.dart';
@@ -473,7 +475,10 @@ class _ChatScreenState extends State<ChatScreen> {
         final msg = _messages[realIndex];
         return KeyedSubtree(
           key: ValueKey<String>(msg.id),
-          child: _buildMessageBubble(msg, realIndex, readIdx, deliveredIdx),
+          child: GestureDetector(
+            onLongPress: msg.senderId == _myId ? null : () => _openMessageOptions(msg),
+            child: _buildMessageBubble(msg, realIndex, readIdx, deliveredIdx),
+          ),
         );
       },
     );
@@ -688,6 +693,13 @@ class _ChatScreenState extends State<ChatScreen> {
         ],
       ),
     );
+  }
+
+  Future<void> _openMessageOptions(MessageModel msg) async {
+    final wantsReport = await showOptionsSheet<bool>(context, [
+      (true, Icons.flag_outlined, s.reportMessage, true),
+    ]);
+    if (wantsReport == true && mounted) await report(context, ReportTarget.message, msg.id);
   }
 
   Widget _buildMessageBubble(MessageModel msg, int index, int readIdx, int deliveredIdx) {

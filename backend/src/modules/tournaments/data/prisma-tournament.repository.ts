@@ -74,6 +74,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
         startDate: new Date(`${input.startDate}T00:00:00Z`),
         organizerContact: input.organizerContact,
         linkSlug: slugify(input.title),
+        hiddenAt: input.hidden ? new Date() : null,
         days: { create: days },
       },
       select: { id: true },
@@ -89,6 +90,8 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     if (input.pigeonCount !== undefined) data.pigeonCount = input.pigeonCount;
     if (input.endTime !== undefined) data.endTime = input.endTime;
     if (input.organizerContact !== undefined) data.organizerContact = input.organizerContact ?? null;
+
+    if (input.hide) data.hiddenAt = new Date();
 
     // Schedule-affecting fields + day-row regeneration — only before the
     // tournament starts (the use case sets regenerateDays accordingly).
@@ -259,7 +262,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
         select: { id: true },
       }),
     ]);
-    if (!t || (t.organizer.contentHidden && t.organizerId !== viewerId)) return null;
+    if (!t || ((t.hiddenAt || t.organizer.contentHidden) && t.organizerId !== viewerId)) return null;
     const tz = t.organizer.timezone ?? 'Asia/Karachi';
     const todayStr = getTodayInTimezone(tz);
     const phase = tournamentPhase(t.status, t.days, todayStr);
@@ -282,7 +285,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     const todayStartUtc = new Date(`${todayStr}T00:00:00Z`);
 
     const where: any = { deletedAt: null };
-    if (tab !== 'mine') where.organizer = { contentHidden: false };
+    if (tab !== 'mine') Object.assign(where, { hiddenAt: null, organizer: { contentHidden: false } });
     if (tab === 'mine') {
       where.organizerId = userId;
     } else if (tab === 'following') {
@@ -356,7 +359,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
       where: {
         organizerId,
         deletedAt: null,
-        ...(organizerId === viewerId ? {} : { organizer: { contentHidden: false } }),
+        ...(organizerId === viewerId ? {} : { hiddenAt: null, organizer: { contentHidden: false } }),
       },
       orderBy: { createdAt: 'desc' },
       take: limit,

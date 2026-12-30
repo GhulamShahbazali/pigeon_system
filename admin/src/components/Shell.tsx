@@ -14,13 +14,18 @@ interface NavItem {
   bar?: boolean;
 }
 
-const NAV: NavItem[] = [
-  { href: '/users', icon: 'users', label: 'Users', bar: true },
-  { href: '/posts', icon: 'posts', label: 'Posts', bar: true },
-  { href: '/tournaments', icon: 'tournaments', label: 'Tournaments', bar: true },
-  { href: '/bots', icon: 'bots', label: 'Bots', bar: true },
-  { href: '/app-control', icon: 'app', label: 'App control' },
+/** In groups, with a little room between them. */
+const GROUPS: NavItem[][] = [
+  [
+    { href: '/users', icon: 'users', label: 'Users', bar: true },
+    { href: '/posts', icon: 'posts', label: 'Posts' },
+    { href: '/tournaments', icon: 'tournaments', label: 'Tournaments', bar: true },
+    { href: '/safety', icon: 'safety', label: 'Safety', bar: true },
+  ],
+  [{ href: '/bots', icon: 'bots', label: 'Bots', bar: true }],
+  [{ href: '/app-control', icon: 'app', label: 'App control' }],
 ];
+const NAV = GROUPS.flat();
 
 /** Shared admin shell: sign-in gate, side menu (icons only on a tablet) and a bottom bar on a phone. */
 export default function Shell({ children }: { children: React.ReactNode }) {
@@ -53,10 +58,14 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span>Admin Console</span>
           </div>
         </div>
-        {NAV.map((n) => (
-          <Link key={n.href} href={n.href} title={n.label} className={`navitem ${isOn(n) ? 'on' : ''}`} onClick={() => setMore(false)}>
-            <Icon name={n.icon} /> <span>{n.label}</span>
-          </Link>
+        {GROUPS.map((group) => (
+          <div key={group[0].href} className="navgroup">
+            {group.map((n) => (
+              <Link key={n.href} href={n.href} title={n.label} className={`navitem ${isOn(n) ? 'on' : ''}`} onClick={() => setMore(false)}>
+                <Icon name={n.icon} /> <span>{n.label}</span>
+              </Link>
+            ))}
+          </div>
         ))}
         <div className="foot">
           <button

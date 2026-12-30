@@ -39,6 +39,8 @@ class PostModel {
   final int shareCount;
   final int viewCount;
   final bool isLiked;
+  /// Only its author sees it, until it was checked.
+  final bool isHidden;
   final PostAuthorModel author;
   final String createdAt;
 
@@ -50,6 +52,7 @@ class PostModel {
     required this.shareCount,
     required this.viewCount,
     this.isLiked = false,
+    this.isHidden = false,
     required this.author,
     required this.createdAt,
   });
@@ -63,6 +66,7 @@ class PostModel {
       shareCount: (json['share_count'] as num?)?.toInt() ?? 0,
       viewCount: (json['view_count'] as num?)?.toInt() ?? 0,
       isLiked: json['is_liked'] == true,
+      isHidden: json['is_hidden'] == true,
       author: PostAuthorModel.fromJson(json['author'] as Map<String, dynamic>),
       createdAt: json['created_at']?.toString() ?? '',
     );
@@ -150,6 +154,4 @@ class PostsRepository {
   /// Keeps the post out of my feed from now on.
   Future<Result<void>> hidePost(String id) => _apiClient.post<void>('/posts/$id/hide');
 
-  Future<Result<void>> reportPost(String id, String reason) =>
-      _apiClient.post<void>('/posts/$id/report', data: {'reason': reason});
 }

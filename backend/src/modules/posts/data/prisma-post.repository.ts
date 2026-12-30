@@ -2,6 +2,9 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { NotFoundError } from '../../../shared/errors/common-errors';
 
+/** Hidden until someone shows it again. */
+export const HIDDEN = new Date('2999-01-01T00:00:00Z');
+
 /** Posts the SuperAdmin hid, and posts of people whose content is hidden, are for their author only. */
 const visibleTo = (viewerId?: string) => ({
   OR: [
@@ -104,9 +107,9 @@ export class PrismaPostRepository {
     return { ...p, isLiked: !!like };
   }
 
-  create(authorId: string, content: string | undefined, imageUrl: string | undefined) {
+  create(authorId: string, content: string | undefined, imageUrl: string | undefined, hidden = false) {
     return this.prisma.post.create({
-      data: { authorId, content, imageUrl },
+      data: { authorId, content, imageUrl, hiddenUntil: hidden ? HIDDEN : null },
       include: { author: { select: { id: true, displayName: true, username: true, photoUrl: true } } },
     });
   }
@@ -116,8 +119,8 @@ export class PrismaPostRepository {
     return p?.authorId ?? null;
   }
 
-  update(id: string, content?: string, imageUrl?: string) {
-    return this.prisma.post.update({ where: { id }, data: { content, imageUrl } });
+  update(id: string, content?: string, imageUrl?: string, hide = false) {
+    return this.prisma.post.update({ where: { id }, data: { content, imageUrl, ...(hide && { hiddenUntil: HIDDEN }) } });
   }
   async softDelete(id: string) {
     await this.prisma.post.update({ where: { id }, data: { deletedAt: new Date() } });

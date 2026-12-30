@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/widgets/options_sheet.dart';
+import '../../../../core/widgets/report.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -80,6 +82,13 @@ class _OtherUserProfileScreenState extends State<OtherUserProfileScreen> {
     });
   }
 
+  Future<void> _openOptions() async {
+    final wantsReport = await showOptionsSheet<bool>(context, [
+      (true, Icons.flag_outlined, AppStrings.current.reportAccount, true),
+    ]);
+    if (wantsReport == true && mounted) await report(context, ReportTarget.user, widget.userId);
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -129,6 +138,11 @@ class _OtherUserProfileScreenState extends State<OtherUserProfileScreen> {
           ProfileActionButton(
             icon: Icons.share_outlined,
             onTap: p == null ? null : () => Share.share(s.shareProfileText(p.displayName, p.username)),
+          ),
+          const SizedBox(width: 8),
+          ProfileActionButton(
+            icon: Icons.more_horiz_rounded,
+            onTap: _openOptions,
           ),
         ],
         tournaments: _tournaments,

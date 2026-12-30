@@ -3,7 +3,8 @@ import { AUTH_REPOSITORY, DeviceInput, IAuthRepository, UserRecord } from './aut
 import { JwtService } from '../../../shared/auth/jwt.service';
 import { SessionsService } from '../../../shared/auth/sessions.service';
 import { Err, Ok, Result } from '../../../shared/result/result';
-import { ConflictError, UnauthenticatedError } from '../../../shared/errors/common-errors';
+import { ConflictError, TextNotAllowedError, UnauthenticatedError } from '../../../shared/errors/common-errors';
+import { SafetyService } from '../../safety/safety.service';
 
 export interface CompleteSignupCommand {
   onboardingToken: string;
@@ -27,6 +28,7 @@ export class CompleteSignupUseCase {
     @Inject(AUTH_REPOSITORY) private readonly repo: IAuthRepository,
     private readonly jwt: JwtService,
     private readonly sessions: SessionsService,
+    private readonly safety: SafetyService,
   ) {}
 
   async execute(cmd: CompleteSignupCommand): Promise<Result<CompleteSignupResult>> {
@@ -40,6 +42,8 @@ export class CompleteSignupUseCase {
     if (await this.repo.usernameTaken(cmd.username.toLowerCase())) {
       return Err(new ConflictError('Username already taken', 'username'));
     }
+
+    if (await this.safety.check(`${cmd.displayName}\n${cmd.username}`)) return Err(new TextNotAllowedError());
 
     const user = await this.repo.createUserWithDefaults(
       {
@@ -57,6 +61,7 @@ export class CompleteSignupUseCase {
 
     // the device row id for sid
     const deviceRowId = await this.repo.upsertDevice(user.id, cmd.device);
+    await this.safety.signedIn(user.id, cmd.device.deviceId);
     const { token, jti, expiresAt } = this.jwt.sign({
       sub: user.id,
       sid: deviceRowId,

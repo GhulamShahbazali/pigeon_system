@@ -11,6 +11,8 @@ export interface CreateTournamentInput {
   endTime: string; // HH:MM
   startDate: string; // YYYY-MM-DD
   organizerContact?: string;
+  /** Only its organizer sees it, until the SuperAdmin has looked. */
+  hidden?: boolean;
 }
 
 /** Who writes: the organizer, or the SuperAdmin in the panel (any day that has begun). */
@@ -26,6 +28,7 @@ export interface UpdateTournamentInput {
   pigeonCount?: number;
   endTime?: string; // HH:MM
   organizerContact?: string;
+  hide?: boolean;
   // Schedule-affecting — only applied when `regenerateDays` is true (before start):
   regenerateDays: boolean;
   numDays?: number;

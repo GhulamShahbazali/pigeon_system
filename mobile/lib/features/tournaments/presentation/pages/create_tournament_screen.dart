@@ -262,7 +262,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text(s.tournamentCreated)),
+          SnackBar(content: Text(data['is_hidden'] == true ? s.underReview : s.tournamentCreated)),
         );
         context.pushReplacement('/tournaments/detail/$createdId?isOwner=true');
       }

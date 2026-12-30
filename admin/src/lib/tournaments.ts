@@ -3,7 +3,7 @@
 import { api } from './api';
 
 export type TournamentFilter = 'all' | 'people' | 'bots' | 'running' | 'coming' | 'finished' | 'deleted';
-export type TournamentAction = 'end' | 'reopen' | 'feature' | 'unfeature' | 'delete' | 'restore';
+export type TournamentAction = 'end' | 'reopen' | 'feature' | 'unfeature' | 'hide' | 'show' | 'delete' | 'restore';
 export type Phase = 'upcoming' | 'live' | 'day_break' | 'completed';
 export type Schedule = 'every_day' | 'alternate_days';
 
@@ -27,6 +27,7 @@ export interface TournamentRow {
   pigeon_count: number;
   lofts: number;
   is_featured: boolean;
+  is_hidden: boolean;
   is_deleted: boolean;
   organizer: Organizer;
 }
@@ -80,6 +81,7 @@ export interface Tournament {
   phase: Phase;
   is_ended: boolean;
   is_featured: boolean;
+  is_hidden: boolean;
   is_deleted: boolean;
   has_results: boolean;
   like_count: number;

@@ -89,6 +89,9 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
     if (!mounted) return;
     setState(() => _isPublishing = false);
     if (res.isSuccess) {
+      if (res.dataOrNull?.isHidden ?? false) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current.underReview)));
+      }
       Navigator.of(context).pop(true); // caller reloads so the new post shows
     } else {
       ScaffoldMessenger.of(context).showSnackBar(

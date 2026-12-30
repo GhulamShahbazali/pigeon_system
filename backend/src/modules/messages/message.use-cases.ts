@@ -4,6 +4,7 @@ import { EmitService } from '../../shared/socket/emit.service';
 import { QueueService } from '../../shared/queue/queue.service';
 import { QUEUES } from '../../shared/queue/queue.constants';
 import { PresenceService } from '../../shared/socket/presence.service';
+import { SafetyService } from '../safety/safety.service';
 
 function toMessage(m: any) {
   return {
@@ -32,9 +33,12 @@ export class MessageUseCases {
     private readonly emit: EmitService,
     private readonly queue: QueueService,
     private readonly presence: PresenceService,
+    private readonly safety: SafetyService,
   ) {}
 
   async send(senderId: string, input: any) {
+    await this.safety.slowDown(senderId, 'message');
+    await this.safety.refuse(senderId, input.body, true);
     const { message, recipientId, conversationId, isNewRequest } = await this.repo.send({
       senderId,
       toUserId: input.to_user_id,

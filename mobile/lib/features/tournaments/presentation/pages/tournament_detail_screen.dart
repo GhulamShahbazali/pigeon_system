@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/widgets/options_sheet.dart';
+import '../../../../core/widgets/report.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../../../core/result/result.dart';
@@ -180,6 +182,16 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
     }
     messenger.showSnackBar(SnackBar(content: Text(s.tournamentDeleted)));
     Navigator.of(context).pop(true); // the list behind drops it
+  }
+
+  Future<void> _openViewerOptions(TournamentDetailModel t) async {
+    final choice = await showOptionsSheet<String>(context, [
+      ('share', Icons.share_outlined, s.share, false),
+      ('report', Icons.flag_outlined, s.reportTournament, true),
+    ]);
+    if (!mounted) return;
+    if (choice == 'share') _share(t);
+    if (choice == 'report') await report(context, ReportTarget.tournament, t.id);
   }
 
   void _share(TournamentDetailModel t) => TournamentShareDialog.show(
@@ -621,7 +633,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                             },
                                           );
                                         } else {
-                                          _share(t);
+                                          _openViewerOptions(t);
                                         }
                                       },
                                     ),

@@ -21,6 +21,7 @@ import { CacheService } from '../../../shared/cache/cache.service';
 import { standingsKey } from './read.use-cases';
 import { getTodayInTimezone } from './tournament-phase';
 import { NotificationsService } from '../../notifications/notifications.service';
+import { SafetyService } from '../../safety/safety.service';
 
 /** Whether the first day has begun: at midnight on the organizer's clock. */
 function hasStarted(t: TournamentSummary): boolean {
@@ -32,9 +33,18 @@ export class CreateTournamentUseCase {
   constructor(
     @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
     private readonly queue: QueueService,
+    private readonly safety: SafetyService,
   ) {}
-  async execute(input: CreateTournamentInput): Promise<Result<{ id: string }>> {
-    const id = await this.repo.create(input);
+  async execute(input: CreateTournamentInput): Promise<Result<{ id: string; is_hidden?: boolean }>> {
+    await this.safety.slowDown(input.organizerId, 'tournament');
+    const text = [input.title, input.description, input.rules].filter(Boolean).join('\n');
+    const caught = await this.safety.check(text);
+    const id = await this.repo.create({ ...input, hidden: !!caught });
+    // Nobody else sees it, or hears of it, until the SuperAdmin has looked.
+    if (caught) {
+      await this.safety.flagText(caught, 'tournament', id, input.organizerId, text);
+      return Ok({ id, is_hidden: true });
+    }
     // Notify the organizer's social followers that a new tournament is up.
     await this.queue.add(QUEUES.followerFanout, 'fanout', {
       actorId: input.organizerId,
@@ -65,6 +75,7 @@ export class UpdateTournamentUseCase {
   constructor(
     @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
     private readonly emit: EmitService,
+    private readonly safety: SafetyService,
   ) {}
   async execute(actorId: string, cmd: UpdateTournamentCommand): Promise<Result<null>> {
     const t = await this.repo.findSummary(cmd.tournamentId);
@@ -84,7 +95,11 @@ export class UpdateTournamentUseCase {
       cmd.flyTime !== undefined &&
       cmd.startDate !== undefined;
 
+    const text = [cmd.title, cmd.rules].filter(Boolean).join('\n');
+    const caught = await this.safety.check(text);
+
     const input: UpdateTournamentInput = {
+      hide: !!caught,
       title: cmd.title,
       rules: cmd.rules,
       coverUrl: cmd.coverUrl,
@@ -98,6 +113,7 @@ export class UpdateTournamentUseCase {
       startDate: regenerateDays ? cmd.startDate : undefined,
     };
     await this.repo.update(cmd.tournamentId, input);
+    if (caught) await this.safety.flagText(caught, 'tournament', cmd.tournamentId, actorId, text);
     this.emit.toRoom(`tournament:${cmd.tournamentId}`, 'tournament.update', {
       tournament_id: cmd.tournamentId,
     });
@@ -220,6 +236,7 @@ export class RecordFlightUseCase {
     private readonly emit: EmitService,
     private readonly cache: CacheService,
     private readonly queue: QueueService,
+    private readonly safety: SafetyService,
   ) {}
   async execute(actorId: string, input: Omit<RecordFlightInput, 'by'>): Promise<Result<any>> {
     const t = await this.repo.findSummary(input.tournamentId);
@@ -227,6 +244,7 @@ export class RecordFlightUseCase {
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can record flights'));
     try {
       const flight = await this.repo.recordFlight({ ...input, by: { id: actorId, admin: false } });
+      await this.safety.landingWritten(input.tournamentId, actorId, input.landingTime);
       // Fresh standings recomputed in the write txn → refresh cache + push to watchers.
       const standings = await this.repo.standings(input.tournamentId);
       await this.cache.set(standingsKey(input.tournamentId), standings, 20);
@@ -290,6 +308,7 @@ export class UpdateFlightUseCase {
     @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
     private readonly emit: EmitService,
     private readonly cache: CacheService,
+    private readonly safety: SafetyService,
   ) {}
   async execute(actorId: string, input: Omit<UpdateFlightInput, 'by'>): Promise<Result<any>> {
     const t = await this.repo.findSummary(input.tournamentId);
@@ -297,6 +316,7 @@ export class UpdateFlightUseCase {
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can edit flights'));
     try {
       const flight = await this.repo.updateFlight({ ...input, by: { id: actorId, admin: false } });
+      await this.safety.landingChanged(input.tournamentId, actorId, input.flightId);
       const standings = await this.repo.standings(input.tournamentId);
       await this.cache.set(standingsKey(input.tournamentId), standings, 20);
       this.emit.toRoom(`tournament:${input.tournamentId}`, 'tournament.update', {

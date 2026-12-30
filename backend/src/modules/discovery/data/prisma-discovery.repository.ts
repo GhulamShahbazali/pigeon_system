@@ -79,6 +79,7 @@ export class PrismaDiscoveryRepository {
       this.prisma.tournament.findMany({
         where: {
           deletedAt: null,
+          hiddenAt: null,
           AND: { organizer: { contentHidden: false } },
           OR: [
             { title: { contains: q, mode: 'insensitive' } },

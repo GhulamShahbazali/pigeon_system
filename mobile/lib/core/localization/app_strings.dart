@@ -366,6 +366,8 @@ class AppStrings {
   String get errorNotAllowed => _t('You are not allowed to do this', 'آپ کو اس کی اجازت نہیں', 'आपको इसकी अनुमति नहीं है', 'غير مسموح لك بذلك');
   String get errorInvalidRequest => _t('Please check the details you entered', 'درج کی گئی تفصیلات چیک کریں', 'दर्ज की गई जानकारी जाँचें', 'تحقق من البيانات المدخلة');
   String get errorSignInAgain => _t('Please sign in again', 'دوبارہ سائن ان کریں', 'फिर से साइन इन करें', 'سجّل الدخول مرة أخرى');
+  String get errorTextNotAllowed => _t('This text is not allowed on PigeonFly', 'یہ تحریر PigeonFly پر منع ہے', 'यह लिखना PigeonFly पर मना है', 'هذا النص غير مسموح به على PigeonFly');
+  String get errorTournamentEnded => _t('This tournament has ended', 'یہ ٹورنامنٹ ختم ہو چکا ہے', 'यह टूर्नामेंट समाप्त हो चुका है', 'انتهت هذه البطولة');
   String get errorTooMany => _t('Too many requests, please wait a little', 'بہت زیادہ کوششیں، تھوڑا انتظار کریں', 'बहुत ज़्यादा कोशिशें, थोड़ा इंतज़ार करें', 'محاولات كثيرة، انتظر قليلًا');
   String get errorUsernameTaken => _t('Username already taken', 'یہ یوزرنیم پہلے سے لیا جا چکا ہے', 'यह यूज़रनेम पहले से लिया जा चुका है', 'اسم المستخدم محجوز');
   String get errorTournamentStartedAdd => _t('The tournament has started — new participants can no longer be added', 'ٹورنامنٹ شروع ہو چکا ہے، اب نئے شرکاء شامل نہیں ہو سکتے', 'टूर्नामेंट शुरू हो चुका है, अब नए प्रतिभागी नहीं जुड़ सकते', 'بدأت البطولة، لا يمكن إضافة مشاركين جدد');
@@ -434,12 +436,18 @@ class AppStrings {
   String get postTitle => _t('Post', 'پوسٹ', 'पोस्ट', 'منشور');
   String get postNotPublished => _t('Could not publish post', 'پوسٹ شائع نہیں ہو سکی', 'पोस्ट प्रकाशित नहीं हो सकी', 'تعذّر نشر المنشور');
   String get postHidden => _t('Post hidden from your feed', 'پوسٹ آپ کی فیڈ سے چھپا دی گئی', 'पोस्ट आपकी फ़ीड से छिपा दी गई', 'أُخفي المنشور من صفحتك');
-  String get postReported => _t('Thanks, we will review this post', 'شکریہ، ہم اس پوسٹ کا جائزہ لیں گے', 'धन्यवाद, हम इस पोस्ट की समीक्षा करेंगे', 'شكرًا، سنراجع هذا المنشور');
+  String get reported => _t('Thanks, we will look into it', 'شکریہ، ہم اسے دیکھیں گے', 'धन्यवाद, हम इसे देखेंगे', 'شكرًا، سننظر في الأمر');
+  String get underReview => _t('We are checking it. Others will see it after that.', 'ہم اسے دیکھ رہے ہیں۔ اس کے بعد یہ سب کو نظر آئے گا۔', 'हम इसे देख रहे हैं। इसके बाद यह सबको दिखेगा।', 'نحن نراجعه. سيظهر للآخرين بعد ذلك.');
   String get hidePost => _t('Hide this post', 'یہ پوسٹ چھپائیں', 'यह पोस्ट छिपाएँ', 'إخفاء هذا المنشور');
   String followName(String name) => _t('Follow $name', '$name کو فالو کریں', '$name को फ़ॉलो करें', 'متابعة $name');
   String unfollowName(String name) => _t('Unfollow $name', '$name کو ان فالو کریں', '$name को अनफ़ॉलो करें', 'إلغاء متابعة $name');
   String get sharePost => _t('Share post', 'پوسٹ شیئر کریں', 'पोस्ट शेयर करें', 'مشاركة المنشور');
   String get reportPost => _t('Report post', 'پوسٹ کی شکایت کریں', 'पोस्ट की शिकायत करें', 'الإبلاغ عن المنشور');
+  String get reportAccount => _t('Report this account', 'اس اکاؤنٹ کی شکایت کریں', 'इस खाते की शिकायत करें', 'الإبلاغ عن هذا الحساب');
+  String get reportTournament => _t('Report this tournament', 'اس ٹورنامنٹ کی شکایت کریں', 'इस टूर्नामेंट की शिकायत करें', 'الإبلاغ عن هذه البطولة');
+  String get reportMessage => _t('Report this message', 'اس پیغام کی شکایت کریں', 'इस संदेश की शिकायत करें', 'الإبلاغ عن هذه الرسالة');
+  String get reasonBetting => _t('Betting or gambling', 'سٹہ یا جوا', 'सट्टा या जुआ', 'مراهنة أو قمار');
+  String get reasonCheating => _t('Wrong results or cheating', 'غلط نتائج یا دھوکا', 'गलत नतीजे या धोखा', 'نتائج خاطئة أو غش');
   String get reasonSpam => _t('Spam', 'اسپیم', 'स्पैम', 'محتوى مزعج');
   String get reasonAbuse => _t('Abuse or harassment', 'بدتمیزی یا ہراسانی', 'दुर्व्यवहार या उत्पीड़न', 'إساءة أو مضايقة');
   String get reasonInappropriate => _t('Inappropriate content', 'نامناسب مواد', 'अनुचित सामग्री', 'محتوى غير لائق');
@@ -665,6 +673,10 @@ class AppStrings {
         return errorAccountDeleted;
       case 'feature_off':
         return errorFeatureOff;
+      case 'text_not_allowed':
+        return errorTextNotAllowed;
+      case 'tournament_ended':
+        return errorTournamentEnded;
     }
     if (lang == AppLanguage.english) return message;
     if (message.contains('new participants can no longer be added')) return errorTournamentStartedAdd;

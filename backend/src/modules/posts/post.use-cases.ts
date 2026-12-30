@@ -6,6 +6,7 @@ import { QueueService } from '../../shared/queue/queue.service';
 import { QUEUES } from '../../shared/queue/queue.constants';
 import { Err, Ok, Result } from '../../shared/result/result';
 import { ForbiddenError, NotFoundError } from '../../shared/errors/common-errors';
+import { SafetyService } from '../safety/safety.service';
 
 @Injectable()
 export class PostUseCases {
@@ -14,6 +15,7 @@ export class PostUseCases {
     private readonly emit: EmitService,
     private readonly notifs: NotificationsService,
     private readonly queue: QueueService,
+    private readonly safety: SafetyService,
   ) {}
 
   feed = (tab: 'for_you' | 'following', viewerId: string, limit: number) =>
@@ -31,7 +33,14 @@ export class PostUseCases {
 
   async create(authorId: string, content?: string, imageUrl?: string): Promise<Result<any>> {
     if (!content && !imageUrl) return Err(new ForbiddenError('Empty post'));
-    const p = await this.repo.create(authorId, content, imageUrl);
+    await this.safety.slowDown(authorId, 'post');
+    const caught = await this.safety.check(content);
+    const p = await this.repo.create(authorId, content, imageUrl, !!caught);
+    // Nobody else sees it, or hears of it, until the SuperAdmin has looked.
+    if (caught) {
+      await this.safety.flagText(caught, 'post', p.id, authorId, content);
+      return Ok(p);
+    }
     this.emit.toRoom('feed:global', 'post.new', { post_id: p.id, author_id: authorId });
 
     await this.queue.add(QUEUES.followerFanout, 'fanout', {
@@ -48,7 +57,10 @@ export class PostUseCases {
     const author = await this.repo.authorOf(id);
     if (!author) return Err(new NotFoundError('post'));
     if (author !== actorId) return Err(new ForbiddenError());
-    return Ok(await this.repo.update(id, content, imageUrl));
+    const caught = await this.safety.check(content);
+    const p = await this.repo.update(id, content, imageUrl, !!caught);
+    if (caught) await this.safety.flagText(caught, 'post', id, actorId, content);
+    return Ok(p);
   }
 
   async remove(actorId: string, id: string): Promise<Result<null>> {

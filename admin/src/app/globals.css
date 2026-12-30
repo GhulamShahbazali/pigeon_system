@@ -180,6 +180,14 @@ dl { padding: 2px 20px 16px; } dl > div, .kv { display: flex; justify-content: s
 .listfoot { padding: 14px 20px 18px; border-top: 1px solid var(--hair); } .scrollbox { max-height: 460px; overflow: auto; padding-bottom: 12px; }
 .fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 16px; } .modal-body.one { grid-template-columns: minmax(0, 1fr); } .photofield { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; } .photofield input { font: inherit; font-size: 13px; max-width: 100%; } .fieldhint.bad { color: #b42318; } .field:disabled { background: var(--soft); color: var(--sub); }
 
+/* ---- safety ---- */
+.navgroup { display: grid; gap: 3px; } .navgroup + .navgroup { margin-top: 12px; } .side { overflow-y: auto; }
+.case { display: grid; grid-template-columns: 58px minmax(0, 1fr); gap: 16px; padding: 18px 20px; align-items: start; } .case + .case { border-top: 1px solid var(--hair); }
+.case-in { display: grid; gap: 6px; } .case-in > b { font-size: 14.5px; overflow-wrap: anywhere; } .case-in p { font-size: 13.5px; line-height: 1.5; color: var(--ink-2); overflow-wrap: anywhere; } .case-in p.muted { color: var(--sub); } .case-in .tags { align-items: center; } .case-in p .linkbtn { margin-right: 12px; } .case-in .acts { margin-top: 6px; }
+.words { display: flex; flex-wrap: wrap; gap: 7px; } .words span { background: var(--soft); border: 1px solid var(--line); border-radius: 9px; padding: 5px 4px 5px 11px; font-size: 13px; font-weight: 600; } .words button { border: 0; background: none; font: inherit; font-size: 16px; line-height: 1; color: var(--sub); cursor: pointer; padding: 3px 7px; }
+.addword { display: flex; gap: 8px; margin-top: 10px; } .addword .btn { flex: none; } .steprow { display: flex; align-items: center; justify-content: space-between; gap: 14px; padding: 6px 0; } .steprow label { margin: 0; font-size: 14px; white-space: nowrap; } .steprow .field { width: 165px; } .case-in > b a:hover { color: var(--brand); }
+.ask { font-size: 14.5px; line-height: 1.55; color: var(--ink-2); padding: 6px 0; }
+
 /* ---- menu on tablet and phone ---- */
 .navitem svg { flex: none; } .side .signout { border: 0; background: none; font-family: inherit; }
 .mobile-top, .mobile-bar, .scrim { display: none; }
@@ -201,6 +209,7 @@ dl { padding: 2px 20px 16px; } dl > div, .kv { display: flex; justify-content: s
   .hero { display: block; text-align: center; } .hero-name { justify-content: center; margin-top: 10px; } .hero .acts .btn { flex: 1 1 44%; padding: 12px 6px; } .facts { padding: 14px 16px; } .post .acts .btn { flex: 1; padding: 11px 4px; }
   .tourrow { grid-template-columns: 58px minmax(0, 1fr) auto; padding: 12px 16px; } .tourrow .mid { display: none; } .tourrow .who2 b, .tourrow .who2 span { white-space: normal; } .hero .cover.big { width: 100%; height: 170px; } .facts.tour { grid-template-columns: repeat(2, 1fr); } .loftrow { grid-template-columns: 16px 36px minmax(0, 1fr) auto; padding: 12px 16px; gap: 10px; } .loftrow .mid { display: none; } .loftbody { padding: 4px 16px 16px; }
   .landing { grid-template-columns: minmax(0, 1fr) auto auto; } .landing.head { display: none; } .landing .wide { display: none; } .landing .acts { grid-column: 1 / -1; justify-content: flex-start; order: 2; } .daychips { padding: 6px 14px 14px; } .fields { grid-template-columns: minmax(0, 1fr); }
+  .case { grid-template-columns: 44px minmax(0, 1fr); gap: 12px; padding: 16px; } .case .cover, .case .ava { width: 44px !important; height: 44px !important; } .case-in .acts .btn { padding: 11px 13px; }
   .g4, .g3, .g2 { grid-template-columns: minmax(0, 1fr); } .tabs { width: auto; overflow-x: auto; } .tab { white-space: nowrap; }
   .overlay { padding: 0; place-items: end stretch; } .modal, .modal:has(.single) { width: 100%; border-radius: 22px 22px 0 0; max-height: 94vh; overflow: auto; } .modal-head { padding: 18px 16px 0; } .modal-body { grid-template-columns: minmax(0, 1fr); gap: 4px; padding: 4px 16px 16px; } .modal-foot { position: sticky; bottom: 0; background: #fff; padding: 12px 16px 18px; } .modal-foot .btn { flex: 1; padding: 13px; }
   .said { bottom: 92px; width: max-content; }

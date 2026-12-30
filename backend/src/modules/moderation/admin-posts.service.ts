@@ -2,16 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { AdminActionType, Prisma } from '@prisma/client';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { NotFoundError } from '../../shared/errors/common-errors';
+import { HIDDEN } from '../posts/data/prisma-post.repository';
 
 export type PostFilter = 'all' | 'people' | 'bots' | 'reported' | 'hidden';
-
-/** Hidden until someone shows it again. */
-const FOREVER = new Date('2999-01-01T00:00:00Z');
 
 const CHANGES = {
   pin: () => ({ pinnedAt: new Date() }),
   unpin: () => ({ pinnedAt: null }),
-  hide: () => ({ hiddenUntil: FOREVER, pinnedAt: null }),
+  hide: () => ({ hiddenUntil: HIDDEN, pinnedAt: null }),
   show: () => ({ hiddenUntil: null }),
   remove: () => ({ deletedAt: new Date(), pinnedAt: null }),
 } satisfies Partial<Record<AdminActionType, () => Prisma.PostUpdateManyMutationInput>>;

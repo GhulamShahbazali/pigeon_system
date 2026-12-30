@@ -57,7 +57,7 @@ export default function TournamentsPage() {
                 <span>{when(t)}</span>
               </div>
               <span className="muted mid">{t.organizer.display_name}{t.organizer.is_bot ? ', bot' : ''}</span>
-              <span className="mid">{t.is_featured && <span className="tag blue">Featured</span>}</span>
+              <span className="mid">{t.is_hidden ? <span className="tag amber">Hidden</span> : t.is_featured && <span className="tag blue">Featured</span>}</span>
               <span className={`tag ${t.is_deleted ? 'bad' : PHASE[t.phase].tone}`}>{t.is_deleted ? 'Deleted' : PHASE[t.phase].label}</span>
             </Link>
           ))}

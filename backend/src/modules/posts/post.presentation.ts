@@ -22,6 +22,8 @@ export function toPost(p: any) {
     share_count: p.shareCount,
     view_count: p.viewCount,
     is_liked: p.isLiked ?? false,
+    // Waiting for the SuperAdmin; only its author gets to see it.
+    is_hidden: !!p.hiddenUntil && p.hiddenUntil > new Date(),
     author: p.author
       ? { id: p.author.id, display_name: p.author.displayName, username: p.author.username, photo_url: p.author.photoUrl }
       : null,

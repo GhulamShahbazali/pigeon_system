@@ -5,6 +5,7 @@ import { JwtService } from '../../../shared/auth/jwt.service';
 import { SessionsService } from '../../../shared/auth/sessions.service';
 import { AccountDeletedError } from '../../../shared/errors/common-errors';
 import { Err, Ok, Result } from '../../../shared/result/result';
+import { SafetyService } from '../../safety/safety.service';
 
 export interface SignInCommand {
   idToken: string;
@@ -22,6 +23,7 @@ export class SignInUseCase {
     private readonly firebase: FirebaseVerifierAdapter,
     private readonly jwt: JwtService,
     private readonly sessions: SessionsService,
+    private readonly safety: SafetyService,
   ) {}
 
   async execute(cmd: SignInCommand): Promise<Result<SignInResult>> {
@@ -38,6 +40,7 @@ export class SignInUseCase {
 
     const deviceRowId = await this.repo.upsertDevice(user.id, cmd.device);
     await this.repo.touchActive(user.id);
+    await this.safety.signedIn(user.id, cmd.device.deviceId);
     const { token, jti, expiresAt } = this.jwt.sign({
       sub: user.id,
       sid: deviceRowId,

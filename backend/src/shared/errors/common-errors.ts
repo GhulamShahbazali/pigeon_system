@@ -52,6 +52,15 @@ export class FeatureOffError extends DomainError {
   }
 }
 
+/** The safety check did not let this text through (panel, Safety). */
+export class TextNotAllowedError extends DomainError {
+  readonly code = 'text_not_allowed';
+  readonly httpStatus = 422;
+  constructor() {
+    super('This text is not allowed on PigeonFly');
+  }
+}
+
 export class ConflictError extends DomainError {
   readonly code = 'conflict';
   readonly httpStatus = 409;

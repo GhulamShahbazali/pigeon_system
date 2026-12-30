@@ -25,6 +25,7 @@ it('sends a voice note back with its url, duration and waveform', async () => {
     { toRoom: push, toUser: push } as any,
     { add: async () => undefined } as any,
     {} as any,
+    { slowDown: async () => undefined, refuse: async () => undefined } as any,
   );
 
   const res = await uc.send('me', {

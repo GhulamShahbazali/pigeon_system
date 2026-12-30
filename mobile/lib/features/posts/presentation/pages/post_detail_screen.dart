@@ -14,6 +14,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../../settings/data/user_repository.dart';
 import '../../data/posts_repository.dart';
+import '../../../../core/widgets/report.dart';
 import '../widgets/post_options_sheet.dart';
 import '../../../../core/logging/app_logger.dart';
 
@@ -169,17 +170,6 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
     Navigator.of(context).pop(true); // the feed drops it
   }
 
-  Future<void> _report(String id) async {
-    final reason = await showReportReasons(context);
-    if (reason == null) return;
-    final result = await _postsRepo.reportPost(id, reason);
-    if (!mounted) return;
-    _showMessage(switch (result) {
-      Success() => s.postReported,
-      FailureResult(:final message) => message,
-    });
-  }
-
   Future<void> _openOptions() async {
     final option = await showPostOptions(
       context,
@@ -199,7 +189,7 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
       case PostOption.share:
         await _share();
       case PostOption.report:
-        await _report(id);
+        await report(context, ReportTarget.post, id);
     }
   }
 

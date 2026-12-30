@@ -1,3 +1,5 @@
+import 'dart:convert';
+import 'package:archive/archive.dart';
 import 'package:excel/excel.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pigeon_system/core/result/result.dart';
@@ -71,11 +73,42 @@ class _Server implements TournamentsRepository {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
+/// 40 lofts with 7 pigeons on each of 31 days.
+TournamentReport big() {
+  final days = [for (var d = 1; d <= 31; d++) (number: d, date: '2026-10-${'$d'.padLeft(2, '0')}')];
+  final flights = {
+    for (final d in days)
+      d.number: [
+        for (var p = 0; p < 7; p++) (pigeon: 'Pigeon $p', landedAt: DateTime(2026, 10, d.number, 12), seconds: 25200),
+      ],
+  };
+  return TournamentReport(
+    title: 'Big',
+    organizer: 'Ali',
+    completed: true,
+    pigeonCount: 7,
+    days: days,
+    createdAt: DateTime(2026, 12),
+    lofts: [
+      for (var i = 1; i <= 40; i++)
+        ReportLoft(
+          rank: i,
+          loftNumber: i,
+          name: 'Loft $i',
+          landed: 217,
+          totalSeconds: 217 * 25200,
+          daySeconds: {for (final d in days) d.number: 7 * 25200},
+          flights: flights,
+        ),
+    ],
+  );
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   late _Server server;
-  Future<TournamentReport> load({String? participantId, bool flights = true}) => loadTournamentReport(server, 't',
-      participantId: participantId, flights: flights, retryAfter: Duration.zero);
+  Future<TournamentReport> load({String? participantId}) =>
+      loadTournamentReport(server, 't', participantId: participantId, retryAfter: Duration.zero);
   setUp(() => server = _Server());
 
   test('holds everyone with every landing, and asks only for who has landed', () async {
@@ -105,63 +138,58 @@ void main() {
     expect(reportLanding(DateTime(2026, 10, 16, 1, 5), day), '1:05 AM, 16 Oct');
   });
 
-  test('text has day totals, single landings for one participant, and the store link', () async {
-    final all = buildReportText(await load(flights: false));
-    expect(all, allOf(contains('🥇 Ali (loft no. 2)'), contains('Total 13h 21m, 2 landed'), contains('Day 1 (15 Oct): 7h 30m')));
-    expect(all, allOf(contains('احمد'), contains('No pigeon landed yet'), endsWith(playStoreUrl)));
-    expect(buildReportText(await load(participantId: 'a')), contains('ٹیڈی: 12:05 AM, 18 Oct, 5h 51m'));
+  test('text has the standings, every landing and the store link', () async {
+    final all = buildReportText(await load());
+    expect(all, allOf(contains('🥇 *Ali* (loft 2): 13h 21m, 2 landed'), contains('_Day 1, 15 Oct: 7h 30m_')));
+    expect(all, allOf(contains('1. Golden, 12:30 PM, 7h 30m'), contains('1. ٹیڈی, 12:05 AM, 18 Oct, 5h 51m')));
+    expect(all, allOf(contains('*احمد* (loft 1): no pigeon landed yet'), endsWith(playStoreUrl)));
+    expect(buildReportText(await load(participantId: 'a')), isNot(contains('STANDINGS')));
   });
 
-  test('Excel has the standings and a row for every landing', () async {
-    final book = Excel.decodeBytes(buildReportExcel(await load())!);
-    List<List<String?>> cells(String sheet) =>
-        [for (final row in book[sheet].rows) [for (final c in row) c?.value.toString()]];
-    expect(book.tables.keys, ['Standings', 'Landings']);
-    expect(cells('Standings'), contains(equals(['1', 'Ali', '2', '7h 30m', '5h 51m', '2', '13h 21m'])));
-    expect(cells('Standings').expand((r) => r), contains(playStoreUrl));
-    expect(cells('Landings').skip(1), [
-      ['Ali', '2', '1', '15 Oct 2026', 'Golden', '12:30 PM', '7h 30m'],
-      ['Ali', '2', '2', '17 Oct 2026', 'ٹیڈی', '12:05 AM, 18 Oct', '5h 51m'],
-    ]);
+  test('a text too long for one message keeps the day totals only', () {
+    final text = buildReportText(big());
+    expect(text.length, lessThan(65000));
+    expect(text, allOf(contains('Loft 40'), contains('_Day 31, 31 Oct: 49h 00m_'), isNot(contains('Pigeon 0'))));
   });
 
-  test('PDF and picture are made for a tournament, one participant and an empty tournament', () async {
+  test('Excel has the standings and every landing on one sheet, the logo and a link that opens', () async {
+    final bytes = await buildReportExcel(await load());
+    final sheet = Excel.decodeBytes(bytes).tables.values.single;
+    final rows = [
+      for (final row in sheet.rows) [for (final c in row) if (c?.value != null) c!.value.toString()],
+    ];
+    expect(rows, contains(equals(['1', '2', 'Ali', '7h 30m', '5h 51m', '2', '13h 21m'])));
+    expect(rows, contains(equals(['-', '1', 'احمد', '-', '-', '0', '-'])));
+    expect(rows, contains(equals(['Day 1, 15 Oct 2026', '1. Golden', '12:30 PM', '7h 30m', '7h 30m'])));
+    expect(rows, contains(equals(['Day 2, 17 Oct 2026', '1. ٹیڈی', '12:05 AM, 18 Oct', '5h 51m', '5h 51m'])));
+
+    final files = ZipDecoder().decodeBytes(bytes);
+    String read(String path) => utf8.decode(files.findFile(path)!.content as List<int>);
+    expect((files.findFile('xl/media/logo.png')!.content as List<int>).skip(1).take(3), 'PNG'.codeUnits);
+    expect(read('xl/worksheets/_rels/sheet1.xml.rels'), contains(playStoreUrl));
+    final link = RegExp('hyperlink ref="A([0-9]+)"').firstMatch(read('xl/worksheets/sheet1.xml'))!.group(1)!;
+    expect(sheet.rows[int.parse(link) - 1].first!.value.toString(), playStoreUrl);
+  });
+
+  test('every format is made for a tournament, one participant and an empty tournament', () async {
     final empty = TournamentReport(
-      title: 'New', organizer: '', completed: false, pigeonCount: 1, days: const [], lofts: const [], createdAt: DateTime(2026));
+        title: 'New', organizer: '', completed: false, pigeonCount: 1, days: const [], lofts: const [], createdAt: DateTime(2026));
     for (final report in [await load(), await load(participantId: 'a'), await load(participantId: 'b'), empty]) {
       expect(String.fromCharCodes((await buildReportPdf(report)).take(5)), '%PDF-');
-      expect((await buildReportImage(report)).skip(1).take(3), 'PNG'.codeUnits);
+      expect((await buildReportImages(report)).single.skip(1).take(3), 'PNG'.codeUnits);
+      expect(Excel.decodeBytes(await buildReportExcel(report)).tables, hasLength(1));
+      expect(buildReportText(report), endsWith(playStoreUrl));
     }
   });
 
-  test('a PDF of a very large tournament is made', () async {
-    final days = [for (var d = 1; d <= 31; d++) (number: d, date: '2026-10-${'$d'.padLeft(2, '0')}')];
-    final flights = {
-      for (final d in days)
-        d.number: [for (var p = 0; p < 7; p++) (pigeon: 'Pigeon $p', landedAt: DateTime(2026, 10, d.number, 12), seconds: 25200)],
-    };
-    final report = TournamentReport(
-      title: 'Big',
-      organizer: 'Ali',
-      completed: true,
-      pigeonCount: 7,
-      days: days,
-      createdAt: DateTime(2026, 12),
-      lofts: [
-        for (var i = 1; i <= 40; i++)
-          ReportLoft(
-            rank: i,
-            loftNumber: i,
-            name: 'Loft $i',
-            landed: 217,
-            totalSeconds: 217 * 25200,
-            daySeconds: {for (final d in days) d.number: 7 * 25200},
-            flights: flights,
-          ),
-      ],
-    );
+  test('a very large tournament fits in a PDF, an Excel file and 30 pictures', () async {
+    final report = big();
+    final watch = Stopwatch()..start();
     expect(await buildReportPdf(report), isNotEmpty);
-  });
+    expect(await buildReportExcel(report), isNotEmpty);
+    expect(await buildReportImages(report), hasLength(30));
+    expect(watch.elapsed, lessThan(const Duration(seconds: 25)));
+  }, timeout: const Timeout(Duration(seconds: 60)));
 
   test('file names keep any script', () {
     expect(reportFileName('Azadi cup — 2026'), 'PigeonFly_Azadi_cup_2026');

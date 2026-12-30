@@ -7,6 +7,7 @@ import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/utils/store_link.dart';
+import 'report_logo.dart';
 import 'tournament_report.dart';
 
 /// A text the PDF's own font cannot write (Urdu, Hindi, Arabic, emoji), drawn
@@ -26,7 +27,7 @@ final _best = _color(AppColors.ok50);
 /// The report as a PDF: standings with every day, then each participant's
 /// landings day by day.
 Future<Uint8List> buildReportPdf(TournamentReport report) async {
-  final logo = await _logo();
+  final logo = await toPng(await reportLogo());
   final drawn = <String, _Drawn>{};
   for (final (text, bold) in {
     (report.title, true),
@@ -66,18 +67,7 @@ Future<_Drawn> _draw(String text, bool bold) async {
   final recorder = ui.PictureRecorder();
   painter.paint(ui.Canvas(recorder)..scale(scale), ui.Offset.zero);
   final image = await recorder.endRecording().toImage((painter.width * scale).ceil(), (painter.height * scale).ceil());
-  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  return (png: bytes!.buffer.asUint8List(), width: painter.width, height: painter.height);
-}
-
-Future<Uint8List> _logo() async {
-  final data = await rootBundle.load('assets/icons/app_icon.png');
-  final codec = await ui.instantiateImageCodec(data.buffer.asUint8List(), targetWidth: 192);
-  final image = (await codec.getNextFrame()).image;
-  final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
-  image.dispose();
-  return bytes!.buffer.asUint8List();
+  return (png: await toPng(image), width: painter.width, height: painter.height);
 }
 
 class _Pdf {
@@ -196,17 +186,7 @@ class _Pdf {
   // ── what the tournament was ──
   List<pw.Widget> _summary() {
     final leader = r.leader;
-    final facts = [
-      if (r.dates.isNotEmpty) ('Dates', r.dates),
-      ('Race days', '${r.days.length}'),
-      if (r.flyTime case final time?) ('Release time', reportTime(time)),
-      if (r.endTime case final time?) ('Closing time', reportTime(time)),
-      ('Pigeons per loft', '${r.pigeonCount}'),
-      if (!r.single) ('Participants', '${r.lofts.length}'),
-      if (!r.single) ('Pigeons landed', '${r.landed}'),
-      ('Status', r.completed ? 'Completed' : 'In progress'),
-      ('Report made', reportDate(r.createdAt.toIso8601String())),
-    ];
+    final facts = r.facts;
     while (facts.length % 3 != 0) {
       facts.add(('', ''));
     }

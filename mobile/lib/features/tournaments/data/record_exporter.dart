@@ -8,31 +8,29 @@ import 'report/report_pdf.dart';
 import 'report/report_text.dart';
 import 'report/tournament_report.dart';
 
-enum ReportFormat {
-  pdf,
-  excel,
-  image,
-  text;
-
-  /// A message about a whole tournament has day totals only.
-  bool needsFlights({required bool single}) => switch (this) { pdf || excel => true, image || text => single };
-}
+enum ReportFormat { pdf, excel, image, text }
 
 /// Creates [report] in [format] and opens the phone's share sheet.
 Future<void> shareReport(TournamentReport report, ReportFormat format) async {
   final title = report.single ? '${report.lofts.single.name}, ${report.title}' : report.title;
-  if (format == ReportFormat.text) {
+  final (files, extension) = switch (format) {
+    ReportFormat.pdf => ([await buildReportPdf(report)], 'pdf'),
+    ReportFormat.excel => ([await buildReportExcel(report)], 'xlsx'),
+    ReportFormat.image => (await buildReportImages(report), 'png'),
+    ReportFormat.text => (null, ''),
+  };
+  if (files == null) {
     await Share.share(buildReportText(report), subject: title);
     return;
   }
-  final (bytes, extension) = switch (format) {
-    ReportFormat.pdf => (await buildReportPdf(report), 'pdf'),
-    ReportFormat.excel => (buildReportExcel(report) ?? (throw StateError('empty workbook')), 'xlsx'),
-    _ => (await buildReportImage(report), 'png'),
-  };
-  final file = File('${(await getTemporaryDirectory()).path}/${reportFileName(title)}.$extension');
-  await file.writeAsBytes(bytes);
-  await Share.shareXFiles([XFile(file.path)], subject: title, text: '$title\n🕊️ PigeonFly: $playStoreUrl');
+  final path = '${(await getTemporaryDirectory()).path}/${reportFileName(title)}';
+  final shared = <XFile>[];
+  for (final (i, bytes) in files.indexed) {
+    final file = File('$path${files.length == 1 ? '' : '_${i + 1}'}.$extension');
+    await file.writeAsBytes(bytes);
+    shared.add(XFile(file.path));
+  }
+  await Share.shareXFiles(shared, subject: title, text: '$title\n🕊️ PigeonFly: $playStoreUrl');
 }
 
 /// [title] in a form every phone takes as a file name, in any script.

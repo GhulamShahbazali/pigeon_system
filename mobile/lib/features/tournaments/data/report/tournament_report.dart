@@ -72,6 +72,23 @@ class TournamentReport {
   /// Best flight time of [day] among all lofts, 0 with nothing landed.
   int bestOf(ReportDay day) =>
       lofts.fold(0, (best, l) => (l.daySeconds[day.number] ?? 0) > best ? l.daySeconds[day.number]! : best);
+  bool isBest(ReportLoft loft, ReportDay day) {
+    final seconds = loft.daySeconds[day.number];
+    return seconds != null && seconds == bestOf(day);
+  }
+
+  /// What the tournament was, as label and value.
+  List<(String, String)> get facts => [
+        if (dates.isNotEmpty) ('Dates', dates),
+        ('Race days', '${days.length}'),
+        if (flyTime case final time?) ('Release time', reportTime(time)),
+        if (endTime case final time?) ('Closing time', reportTime(time)),
+        ('Pigeons per loft', '$pigeonCount'),
+        if (!single) ('Participants', '${lofts.length}'),
+        if (!single) ('Pigeons landed', '$landed'),
+        ('Status', completed ? 'Completed' : 'In progress'),
+        ('Report made', reportDate(createdAt.toIso8601String())),
+      ];
 }
 
 const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
@@ -111,13 +128,12 @@ String reportLanding(DateTime landedAt, ReportDay day) {
 }
 
 /// Loads what a shared result needs. With [participantId] the report is about
-/// that participant only; without [flights] it has day totals but no single
-/// landings. Throws when anything is missing: half a result is a wrong result.
+/// that participant only. Throws when anything is missing: half a result is a
+/// wrong result.
 Future<TournamentReport> loadTournamentReport(
   TournamentsRepository repository,
   String tournamentId, {
   String? participantId,
-  bool flights = true,
   Duration retryAfter = const Duration(seconds: 20),
 }) async {
   final (detail, standings) = await (
@@ -132,17 +148,15 @@ Future<TournamentReport> loadTournamentReport(
 
   // A few at a time: the server limits how many requests one phone may send.
   final landings = <String, Map<int, List<ReportFlight>>>{};
-  if (flights) {
-    final waiting = [for (final r in rows) if (r.returnedCount > 0) r.participant.id];
-    Future<void> worker() async {
-      while (waiting.isNotEmpty) {
-        final id = waiting.removeAt(0);
-        landings[id] = _flights(await _need(() => repository.getParticipantDetail(tournamentId, id), retryAfter));
-      }
+  final waiting = [for (final r in rows) if (r.returnedCount > 0) r.participant.id];
+  Future<void> worker() async {
+    while (waiting.isNotEmpty) {
+      final id = waiting.removeAt(0);
+      landings[id] = _flights(await _need(() => repository.getParticipantDetail(tournamentId, id), retryAfter));
     }
-
-    await Future.wait([for (var i = 0; i < 5; i++) worker()], eagerError: true);
   }
+
+  await Future.wait([for (var i = 0; i < 5; i++) worker()], eagerError: true);
 
   return TournamentReport(
     title: detail.title,

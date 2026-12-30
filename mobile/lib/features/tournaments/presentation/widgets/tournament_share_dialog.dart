@@ -63,7 +63,6 @@ class _TournamentShareDialogState extends State<TournamentShareDialog> {
         sl<TournamentsRepository>(),
         widget.tournamentId,
         participantId: widget.participantId,
-        flights: format.needsFlights(single: widget.participantId != null),
       );
       // Closed while loading: the person no longer wants it.
       if (!mounted) return;

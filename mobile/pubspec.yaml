@@ -73,6 +73,7 @@ dependencies:
   # Record export + share (Excel / PDF / Image / Text summary → share sheet)
   share_plus: ^10.1.4
   excel: ^4.0.6
+  archive: ^3.6.1
   pdf: ^3.11.1
   firebase_messaging: ^15.2.10
   # Foreground heads-up popups (FCM in foreground never auto-shows a system

@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/google_ads.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
@@ -19,6 +21,7 @@ class SplashScreen extends StatefulWidget {
 
 class _SplashScreenState extends State<SplashScreen> {
   bool _minTimeElapsed = false;
+  bool _goingHome = false;
 
   @override
   void initState() {
@@ -33,8 +36,8 @@ class _SplashScreenState extends State<SplashScreen> {
     });
   }
 
-  void _handleRouting(AuthState state) {
-    if (!_minTimeElapsed) return;
+  Future<void> _handleRouting(AuthState state) async {
+    if (!_minTimeElapsed || _goingHome) return;
     // Don't navigate while auth status is still loading from storage or network
     if (state.status == AuthStatus.loading || state.status == AuthStatus.initial) return;
 
@@ -44,6 +47,9 @@ class _SplashScreenState extends State<SplashScreen> {
     }
 
     if (state.status == AuthStatus.authenticated) {
+      _goingHome = true;
+      await sl<GoogleAds>().opening();
+      if (!mounted) return;
       context.go('/home');
     } else if (state.status == AuthStatus.needsProfileSetup) {
       context.go('/auth/profile-setup');

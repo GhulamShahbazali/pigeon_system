@@ -40,6 +40,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- AdMob app id. It is part of the app; the ad unit ids come from the admin panel. -->
+        <meta-data
+            android:name="com.google.android.gms.ads.APPLICATION_ID"
+            android:value="ca-app-pub-8678892019608654~2077052624" />
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"
             android:value="pigeonfly_notifications" />

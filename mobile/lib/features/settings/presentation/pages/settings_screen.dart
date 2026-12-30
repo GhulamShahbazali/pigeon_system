@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../config/env/app_env.dart';
+import '../../../../core/ads/google_ads.dart';
 import '../../../../core/app_status/app_status_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -98,6 +99,8 @@ class SettingsScreen extends StatelessWidget {
             onTap: () => context.push('/settings/notifications'),
           ),
 
+          const _AdTiles(),
+
           Padding(
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
             child: Text(s.support, style: AppTextStyles.labelUppercase),
@@ -137,11 +140,91 @@ class SettingsScreen extends StatelessWidget {
   }
 }
 
+/// Watching an ad for some time without any, and the choices the law asks for.
+class _AdTiles extends StatefulWidget {
+  const _AdTiles();
+
+  @override
+  State<_AdTiles> createState() => _AdTilesState();
+}
+
+class _AdTilesState extends State<_AdTiles> {
+  final _google = sl<GoogleAds>();
+  bool _busy = false;
+  bool _choices = false;
+
+  @override
+  void initState() {
+    super.initState();
+    if (_google.ready) {
+      _google.network.hasPrivacyChoices().then((has) {
+        if (mounted && has) setState(() => _choices = true);
+      });
+    }
+  }
+
+  Future<void> _watch() async {
+    if (_busy) return;
+    setState(() => _busy = true);
+    final earned = await _google.earnAdFree();
+    if (!mounted) return;
+    setState(() => _busy = false);
+    if (earned == null) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(AppStrings.current.noAdNow)));
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
+    return ListenableBuilder(
+      listenable: _google,
+      builder: (context, _) {
+        final until = _google.own.adFreeUntil;
+        return Column(
+          children: [
+            if (until != null)
+              _SettingsTile(
+                icon: Icons.check_rounded,
+                iconBg: AppColors.ok50,
+                iconColor: AppColors.ok,
+                title: s.noAdsUntil(TimeOfDay.fromDateTime(until).format(context)),
+                hasChevron: false,
+                onTap: () {},
+              )
+            else if (_google.canEarnAdFree)
+              _SettingsTile(
+                icon: Icons.play_arrow_rounded,
+                iconBg: AppColors.amber50,
+                iconColor: AppColors.amberInk,
+                title: s.noAdsFor(_google.reward),
+                subtitle: s.watchOneAd,
+                trailing: _busy
+                    ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                    : null,
+                onTap: _watch,
+              ),
+            if (_choices)
+              _SettingsTile(
+                icon: Icons.tune_rounded,
+                iconBg: AppColors.soft,
+                iconColor: AppColors.ink2,
+                title: s.adChoices,
+                onTap: _google.network.showPrivacyChoices,
+              ),
+          ],
+        );
+      },
+    );
+  }
+}
+
 class _SettingsTile extends StatelessWidget {
   final IconData icon;
   final Color iconBg;
   final Color iconColor;
   final String title;
+  final String? subtitle;
   final Widget? trailing;
   final bool isDanger;
   final bool hasChevron;
@@ -152,6 +235,7 @@ class _SettingsTile extends StatelessWidget {
     required this.iconBg,
     required this.iconColor,
     required this.title,
+    this.subtitle,
     this.trailing,
     this.isDanger = false,
     this.hasChevron = true,
@@ -179,13 +263,21 @@ class _SettingsTile extends StatelessWidget {
               child: Icon(icon, color: iconColor, size: 18),
             ),
             const SizedBox(width: 14),
-            Text(
-              title,
-              style: AppTextStyles.bodyBold.copyWith(
-                color: isDanger ? AppColors.danger : AppColors.ink,
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    style: AppTextStyles.bodyBold.copyWith(
+                      color: isDanger ? AppColors.danger : AppColors.ink,
+                    ),
+                  ),
+                  if (subtitle != null) Text(subtitle!, style: AppTextStyles.caption),
+                ],
               ),
             ),
-            const Spacer(),
+            const SizedBox(width: 10),
             if (trailing != null) ...[
               trailing!,
               const SizedBox(width: 6),

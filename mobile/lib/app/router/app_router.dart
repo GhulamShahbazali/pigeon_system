@@ -31,12 +31,22 @@ import '../../features/tournaments/presentation/pages/user_tournaments_screen.da
 import '../../features/records/presentation/pages/records_search_screen.dart';
 import '../../features/chat/presentation/pages/chat_search_screen.dart';
 import '../../features/home/presentation/pages/find_friends_screen.dart';
+import '../../core/ads/google_ad_widgets.dart';
+import '../../core/ads/google_ads.dart';
+import '../../core/di/injection_container.dart';
 import '../../core/localization/app_strings.dart';
 import '../../core/logging/app_logger.dart';
 
+/// A screen without the bottom menu. The panel decides by [name] whether a
+/// banner shows under it (backend: modules/ads/google-ads.ts).
+GoRoute _withBanner(String name, {required String path, required GoRouterWidgetBuilder builder}) => GoRoute(
+      path: path,
+      builder: (context, state) => WithBanner(screen: name, child: builder(context, state)),
+    );
+
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
-  observers: [ScreenLogger()],
+  observers: [ScreenLogger(), GoogleAdsObserver(sl.call<GoogleAds>)],
   routes: [
     GoRoute(
       path: '/',
@@ -76,11 +86,13 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const MainShellPage(),
     ),
     // Tournaments routes
-    GoRoute(
+    _withBanner(
+      'create_tournament',
       path: '/tournaments/create',
       builder: (context, state) => const CreateTournamentScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'tournament',
       path: '/tournaments/detail/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? 'city-loft';
@@ -91,7 +103,8 @@ final GoRouter appRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
+    _withBanner(
+      'winner',
       path: '/tournaments/winner/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? '';
@@ -102,7 +115,8 @@ final GoRouter appRouter = GoRouter(
         );
       },
     ),
-    GoRoute(
+    _withBanner(
+      'my_tournaments',
       path: '/profile/tournaments',
       builder: (context, state) {
         final initialTab = state.uri.queryParameters['tab'];
@@ -110,34 +124,41 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     // Posts routes
-    GoRoute(
+    _withBanner(
+      'create_post',
       path: '/posts/create',
       builder: (context, state) => const CreatePostScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'create_post',
       path: '/posts/edit',
       builder: (context, state) => CreatePostScreen(post: state.extra! as PostContent),
     ),
-    GoRoute(
+    _withBanner(
+      'post',
       path: '/posts/detail',
       builder: (context, state) {
         return PostDetailScreen.of(context, state.extra! as PostModel);
       },
     ),
-    GoRoute(
+    _withBanner(
+      'post',
       path: '/posts/detail/:id',
       builder: (context, state) => PostLoaderScreen(postId: state.pathParameters['id']!),
     ),
     // Records routes
-    GoRoute(
+    _withBanner(
+      'add_record',
       path: '/records/create',
       builder: (context, state) => const AddRecordScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'live_record',
       path: '/records/live',
       builder: (context, state) => const LiveRecordScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'live_record',
       path: '/records/live/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'];
@@ -151,23 +172,28 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     // Settings routes
-    GoRoute(
+    _withBanner(
+      'settings',
       path: '/settings',
       builder: (context, state) => const SettingsScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'edit_profile',
       path: '/settings/edit-profile',
       builder: (context, state) => const EditProfileScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'language',
       path: '/settings/language',
       builder: (context, state) => const LanguageSettingsScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'notification_settings',
       path: '/settings/notifications',
       builder: (context, state) => const NotificationPrivacySettingsScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'profile',
       path: '/user/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? '';
@@ -188,19 +214,23 @@ final GoRouter appRouter = GoRouter(
       },
     ),
     // Notifications & Chat routes
-    GoRoute(
+    _withBanner(
+      'notifications',
       path: '/notifications',
       builder: (context, state) => const NotificationsScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'inbox',
       path: '/messages',
       builder: (context, state) => const InboxScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'requests',
       path: '/messages/requests',
       builder: (context, state) => const MessageRequestsScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'chat',
       path: '/messages/chat/:name',
       builder: (context, state) => ChatScreen(
         contactName: state.pathParameters['name'] ?? 'Chat',
@@ -209,19 +239,23 @@ final GoRouter appRouter = GoRouter(
         contactPhotoUrl: state.uri.queryParameters['photo'],
       ),
     ),
-    GoRoute(
+    _withBanner(
+      'search',
       path: '/tournaments/search',
       builder: (context, state) => const TournamentSearchScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'search',
       path: '/records/search',
       builder: (context, state) => const RecordsSearchScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'search',
       path: '/messages/search',
       builder: (context, state) => const ChatSearchScreen(),
     ),
-    GoRoute(
+    _withBanner(
+      'find_friends',
       path: '/discovery/find-friends',
       builder: (context, state) => const FindFriendsScreen(),
     ),

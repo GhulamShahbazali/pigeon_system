@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'package:flutter/foundation.dart';
 import '../local_storage/json_cache_service.dart';
 import '../network/api_client.dart';
+import 'google_ads_info.dart';
 
 /// One of the SuperAdmin's own ads.
 class Ad {
@@ -33,6 +35,9 @@ class AdsInfo {
   final bool appOpen;
   final List<Ad> items;
 
+  /// Google's ads; null when they are off.
+  final GoogleAdsInfo? google;
+
   const AdsInfo({
     this.postsGap = 0,
     this.tournamentList = false,
@@ -40,6 +45,7 @@ class AdsInfo {
     this.fullScreenPerDay = 0,
     this.appOpen = false,
     this.items = const [],
+    this.google,
   });
 
   factory AdsInfo.fromJson(Map<String, dynamic> json) => AdsInfo(
@@ -51,6 +57,7 @@ class AdsInfo {
         items: [
           for (final a in json['items'] as List? ?? const []) Ad.fromJson((a as Map).cast<String, dynamic>()),
         ],
+        google: json['google'] is Map ? GoogleAdsInfo.fromJson((json['google'] as Map).cast<String, dynamic>()) : null,
       );
 }
 
@@ -70,10 +77,12 @@ class AdSlots {
   int itemAt(int index) => gap <= 0 ? index : index - index ~/ (gap + 1);
 }
 
-/// Picks the ads to show and reports how often they were seen and tapped.
+/// Picks the own ads to show and reports how often they were seen and tapped.
 class AdsService extends ChangeNotifier {
   static const tournamentGap = 5;
   static const _shownKey = 'full_screen_ads';
+  static const _googleKey = 'google_ads';
+  static const _adFreeKey = 'ad_free';
   static const _countAgain = Duration(hours: 1);
 
   final ApiClient _api;
@@ -81,20 +90,57 @@ class AdsService extends ChangeNotifier {
 
   AdsService(this._api, this._cache);
 
-  AdsInfo info = const AdsInfo();
+  AdsInfo _info = const AdsInfo();
+  DateTime? _adFreeUntil;
+  Timer? _adFreeEnd;
+
+  /// Nothing at all during the time without ads someone earned.
+  AdsInfo get info => adFreeUntil == null ? _info : const AdsInfo();
+
+  DateTime? get adFreeUntil => (_adFreeUntil?.isAfter(DateTime.now()) ?? false) ? _adFreeUntil : null;
 
   /// Over the whole screen now, or null.
   Ad? fullScreen;
+  DateTime? lastFullScreen;
   bool _started = false;
   int _nextFullScreen = 0;
   final Map<String, DateTime> _seen = {};
 
-  int get postsGap => info.postsGap;
-  int get listGap => info.tournamentList ? tournamentGap : 0;
+  /// In a list Google's ads fill the places while no own ad is running.
+  int get postsGap => info.items.isNotEmpty ? info.postsGap : info.google?.postsGap ?? 0;
+  int get listGap => (info.items.isNotEmpty ? info.tournamentList : info.google?.tournamentList ?? false) ? tournamentGap : 0;
+
+  /// What was known last time, so that an ad can be ready while the app opens.
+  Future<void> restore() async {
+    final google = await _cache.readList(_googleKey);
+    final free = await _cache.readList(_adFreeKey);
+    if (free?.firstOrNull case final String until) _setAdFree(DateTime.tryParse(until));
+    if (_started || google?.firstOrNull is! Map) return;
+    _info = AdsInfo(google: GoogleAdsInfo.fromJson((google!.first as Map).cast<String, dynamic>()));
+    notifyListeners();
+  }
+
+  void giveAdFree(Duration time) {
+    final until = DateTime.now().add(time);
+    _cache.writeList(_adFreeKey, [until.toIso8601String()]);
+    _setAdFree(until);
+    notifyListeners();
+  }
+
+  void _setAdFree(DateTime? until) {
+    _adFreeEnd?.cancel();
+    _adFreeUntil = until;
+    if (adFreeUntil != null) _adFreeEnd = Timer(until!.difference(DateTime.now()), notifyListeners);
+  }
 
   /// [next] is null for someone who is not signed in: they see no ads.
   void update(AdsInfo? next) {
-    info = next ?? const AdsInfo();
+    _info = next ?? const AdsInfo();
+    if (next == null) {
+      _setAdFree(null);
+    } else {
+      _cache.writeList(_googleKey, [if (next.google case final google?) google.json]);
+    }
     if (info.items.isEmpty) fullScreen = null;
     if (next != null && !_started) {
       _started = true;
@@ -119,7 +165,10 @@ class AdsService extends ChangeNotifier {
     notifyListeners();
   }
 
-  void _showFullScreen() => fullScreen = pick(_nextFullScreen++);
+  void _showFullScreen() {
+    fullScreen = pick(_nextFullScreen++);
+    lastFullScreen = DateTime.now();
+  }
 
   void closeFullScreen() {
     fullScreen = null;
@@ -135,4 +184,10 @@ class AdsService extends ChangeNotifier {
   }
 
   void tapped(Ad ad) => _api.post<dynamic>('/ads/${ad.id}/click');
+
+  @override
+  void dispose() {
+    _adFreeEnd?.cancel();
+    super.dispose();
+  }
 }

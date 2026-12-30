@@ -14,6 +14,8 @@ import 'core/notifications/push_notification_service.dart';
 import 'core/di/injection_container.dart';
 import 'core/ads/ad_widgets.dart';
 import 'core/ads/ads_service.dart';
+import 'core/ads/google_ad_widgets.dart';
+import 'core/ads/google_ads.dart';
 import 'core/app_status/app_status_gate.dart';
 import 'core/app_status/app_status_service.dart';
 import 'core/widgets/twelve_hour_clock.dart';
@@ -126,7 +128,10 @@ class _WithAppStatusState extends State<_WithAppStatus> {
       child: AppStatusGate(
         status: _status,
         onSignOut: _signOut,
-        child: FullScreenAdHost(ads: sl<AdsService>(), child: widget.child),
+        child: FullScreenAdHost(
+          ads: sl<AdsService>(),
+          child: RewardOfferHost(ads: sl<GoogleAds>(), child: widget.child),
+        ),
       ),
     );
   }

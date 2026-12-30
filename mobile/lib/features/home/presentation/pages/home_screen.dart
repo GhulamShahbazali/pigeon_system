@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_event.dart';
 import '../../../../app/bloc/navigation_state.dart';
-import '../../../../core/ads/ad_widgets.dart';
+import '../../../../core/ads/google_ad_widgets.dart';
 import '../../../../core/ads/ads_service.dart';
 import '../../../../core/app_status/app_status_service.dart';
 import '../../../../core/di/injection_container.dart';
@@ -564,7 +564,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       delegate: SliverChildBuilderDelegate(
                         (context, index) {
                           final ad = slots.adAt(index);
-                          if (ad != null) return AdCard(ads: _ads, ad: _ads.pick(ad)!);
+                          if (ad != null) return ListAd(ads: _ads, turn: ad, big: true);
                           final post = _posts[slots.itemAt(index)];
                           return PostCard(
                             authorName: post.author.displayName,

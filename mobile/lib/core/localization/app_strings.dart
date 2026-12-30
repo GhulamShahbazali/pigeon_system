@@ -122,6 +122,22 @@ class AppStrings {
   String get ended => _t('ENDED', 'ختم', 'समाप्त', 'انتهى');
   String get privateLabel => _t('PRIVATE', 'نجی', 'निजी', 'خاص');
 
+  // ── Ads ──
+  String noAdsFor(Duration time) {
+    final hours = time.inMinutes % 60 == 0;
+    final n = hours ? time.inHours : time.inMinutes;
+    return hours
+        ? _t(n == 1 ? 'No ads for 1 hour' : 'No ads for $n hours', '$n گھنٹے تک کوئی اشتہار نہیں', '$n घंटे तक कोई विज्ञापन नहीं', 'بدون إعلانات لمدة $n ساعة')
+        : _t('No ads for $n minutes', '$n منٹ تک کوئی اشتہار نہیں', '$n मिनट तक कोई विज्ञापन नहीं', 'بدون إعلانات لمدة $n دقيقة');
+  }
+
+  String get watchOneAd => _t('Watch one short ad to get it', 'اس کے لیے ایک چھوٹا اشتہار دیکھیں', 'इसके लिए एक छोटा विज्ञापन देखें', 'شاهد إعلانًا قصيرًا واحدًا للحصول عليها');
+  String watchAd(int seconds) => _t('Watch now ($seconds)', 'ابھی دیکھیں ($seconds)', 'अभी देखें ($seconds)', 'شاهد الآن ($seconds)');
+  String get noThanks => _t('No thanks', 'نہیں، شکریہ', 'नहीं, धन्यवाद', 'لا، شكرًا');
+  String noAdsUntil(String time) => _t('No ads until $time', '$time تک کوئی اشتہار نہیں', '$time तक कोई विज्ञापन नहीं', 'بدون إعلانات حتى $time');
+  String get noAdNow => _t('There is no ad right now. Try again later.', 'ابھی کوئی اشتہار نہیں ہے۔ بعد میں کوشش کریں۔', 'अभी कोई विज्ञापन नहीं है। बाद में कोशिश करें।', 'لا يوجد إعلان الآن. حاول لاحقًا.');
+  String get adChoices => _t('Ad privacy choices', 'اشتہارات کی پرائیویسی', 'विज्ञापन गोपनीयता विकल्प', 'خيارات خصوصية الإعلانات');
+
   // ── Posts ──
   String get noPostsYet => _t('No posts yet', 'ابھی کوئی پوسٹ نہیں', 'अभी कोई पोस्ट नहीं', 'لا منشورات بعد');
   String get newPost => _t('New post', 'نئی پوسٹ', 'नई पोस्ट', 'منشور جديد');

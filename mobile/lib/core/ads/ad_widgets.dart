@@ -84,7 +84,7 @@ class _AdPhoto extends StatelessWidget {
       );
 }
 
-BoxDecoration get _box => BoxDecoration(
+BoxDecoration get adBox => BoxDecoration(
       color: AppColors.card,
       borderRadius: BorderRadius.circular(22),
       border: Border.all(color: AppColors.line),
@@ -106,7 +106,7 @@ class AdCard extends StatelessWidget {
       ad: ad,
       builder: (context, open) => Container(
         margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 7),
-        decoration: _box,
+        decoration: adBox,
         clipBehavior: Clip.antiAlias,
         child: Material(
           color: Colors.transparent,
@@ -172,7 +172,7 @@ class AdBanner extends StatelessWidget {
       ad: ad,
       builder: (context, open) => Container(
         margin: margin,
-        decoration: _box,
+        decoration: adBox,
         clipBehavior: Clip.antiAlias,
         child: Material(
           color: Colors.transparent,

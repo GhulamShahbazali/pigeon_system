@@ -62,7 +62,7 @@ class AppEnv {
   }
 
   /// Keep the same as `version` in pubspec.yaml; the update dialog goes by it.
-  static const String appVersion = '1.2.1';
+  static const String appVersion = '1.3.0';
 
   /// WhatsApp number behind Settings → Contact us, e.g. '+92 300 0000000'.
   /// The row stays hidden while this is empty.

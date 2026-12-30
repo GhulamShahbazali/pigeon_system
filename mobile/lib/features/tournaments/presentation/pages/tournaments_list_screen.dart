@@ -3,7 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_state.dart';
-import '../../../../core/ads/ad_widgets.dart';
+import '../../../../core/ads/google_ad_widgets.dart';
 import '../../../../core/ads/ads_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -274,7 +274,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
             itemCount: slots.count,
             itemBuilder: (context, position) {
               final ad = slots.adAt(position);
-              if (ad != null) return AdBanner(ads: _ads, ad: _ads.pick(ad)!);
+              if (ad != null) return ListAd(ads: _ads, turn: ad, big: false);
               final index = slots.itemAt(position);
               final item = _tournaments[index];
               return TournamentCard(

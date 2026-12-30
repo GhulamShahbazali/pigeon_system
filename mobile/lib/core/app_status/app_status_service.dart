@@ -18,6 +18,9 @@ class AppStatusService extends ChangeNotifier {
   VoidCallback? onSessionEnded;
 
   AppInfo info = const AppInfo();
+
+  /// The server has answered at least once.
+  bool loaded = false;
   List<AppDialog> _dialogs = const [];
   final Set<String> _closed = {};
   bool _updateLater = false;
@@ -59,6 +62,7 @@ class AppStatusService extends ChangeNotifier {
     switch (result) {
       case Success(data: final data):
         info = AppInfo.fromJson(data);
+        loaded = true;
         _dialogs = [
           for (final d in data['dialogs'] as List? ?? const [])
             if (AppDialog.fromJson((d as Map).cast<String, dynamic>()) case final dialog?) dialog,

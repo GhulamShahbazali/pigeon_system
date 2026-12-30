@@ -8,6 +8,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../data/models/tournament_detail_model.dart';
 import '../../data/tournaments_repository.dart';
+import '../widgets/loft_name.dart';
 import 'add_participant_screen.dart';
 import '../../../../core/localization/app_strings.dart';
 
@@ -44,7 +45,7 @@ class _TournamentParticipantsScreenState extends State<TournamentParticipantsScr
     setState(() {
       switch (result) {
         case Success(:final data):
-          _participants = data;
+          _participants = byLoftNumber(data);
           _error = null;
         case FailureResult(:final message):
           _error = message;
@@ -190,7 +191,7 @@ class _TournamentParticipantsScreenState extends State<TournamentParticipantsScr
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(p.name, style: AppTextStyles.bodyBold),
+                  LoftName(name: p.name, number: p.loftNumber),
                   const SizedBox(height: 2),
                   Text(
                     s.birdsLanded(p.overallReturnedCount),

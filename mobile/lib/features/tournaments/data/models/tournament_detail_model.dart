@@ -33,6 +33,10 @@ class ParticipantRowModel {
   final String id;
   final String name;
   final String? photoUrl;
+
+  /// 1 for the first who joined; [position] is the ranking. Null when the
+  /// server is too old to send it.
+  final int? loftNumber;
   final int? position;
   final int? overallAvgSeconds;
   final int overallReturnedCount;
@@ -47,6 +51,7 @@ class ParticipantRowModel {
     required this.id,
     required this.name,
     this.photoUrl,
+    this.loftNumber,
     this.position,
     this.overallAvgSeconds,
     required this.overallReturnedCount,
@@ -60,6 +65,7 @@ class ParticipantRowModel {
       id: json['id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       photoUrl: json['photo_url']?.toString(),
+      loftNumber: (json['loft_number'] as num?)?.toInt(),
       position: (json['position'] as num?)?.toInt(),
       overallAvgSeconds: (json['overall_avg_seconds'] as num?)?.toInt(),
       overallReturnedCount: (json['overall_returned_count'] as num?)?.toInt() ?? 0,
@@ -84,6 +90,10 @@ String formatHours(int? seconds) {
   final total = seconds ?? 0;
   return '${total ~/ 3600}h ${(total % 3600 ~/ 60).toString().padLeft(2, '0')}m';
 }
+
+/// The first who joined first.
+List<ParticipantRowModel> byLoftNumber(List<ParticipantRowModel> participants) =>
+    [...participants]..sort((a, b) => (a.loftNumber ?? 0).compareTo(b.loftNumber ?? 0));
 
 /// Results of one day, or of the whole tournament when [dayId] is null: most
 /// flight time first, then those with nothing landed yet.
@@ -193,7 +203,7 @@ class TournamentDetailModel {
         organizerName: organizer?.displayName ?? '',
         rows: [
           for (final p in standings)
-            (name: p.name, returnedCount: p.overallReturnedCount, totalSeconds: p.overallAvgSeconds),
+            (name: p.name, loftNumber: p.loftNumber, returnedCount: p.overallReturnedCount, totalSeconds: p.overallAvgSeconds),
         ],
       );
 

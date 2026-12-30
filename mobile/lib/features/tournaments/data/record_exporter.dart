@@ -26,17 +26,21 @@ class ExportDay {
 
 class ParticipantExportData {
   final String participantName;
+  final int? loftNumber;
   final int rank;
   final int? overallAvgSeconds;
   final int overallReturnedCount;
   final List<ExportDay> days;
   ParticipantExportData({
     required this.participantName,
+    this.loftNumber,
     required this.rank,
     this.overallAvgSeconds,
     required this.overallReturnedCount,
     required this.days,
   });
+
+  String get _numberAndRank => '${loftNumber == null ? '' : 'Loft no. $loftNumber · '}Rank #$rank';
 }
 
 class StandingsExportData {
@@ -44,7 +48,7 @@ class StandingsExportData {
   final String organizerName;
 
   /// Best first.
-  final List<({String name, int returnedCount, int? totalSeconds})> rows;
+  final List<({String name, int? loftNumber, int returnedCount, int? totalSeconds})> rows;
 
   StandingsExportData({required this.tournamentTitle, required this.organizerName, required this.rows});
 }
@@ -69,7 +73,7 @@ class RecordExporter {
   static String buildText(ParticipantExportData d) {
     final b = StringBuffer();
     b.writeln('🕊️ ${d.participantName} — Race Record');
-    b.writeln('Rank #${d.rank} · ${d.overallReturnedCount} landed · Overall total ${_dur(d.overallAvgSeconds)}');
+    b.writeln('${d._numberAndRank} · ${d.overallReturnedCount} landed · Overall total ${_dur(d.overallAvgSeconds)}');
     b.writeln('');
     for (final day in d.days) {
       b.writeln('📅 ${day.date} — ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}');
@@ -92,7 +96,7 @@ class RecordExporter {
   static Future<void> shareExcel(ParticipantExportData d) async {
     final excel = xls.Excel.createExcel();
     final sheet = excel[excel.getDefaultSheet() ?? 'Record'];
-    sheet.appendRow([xls.TextCellValue('${d.participantName} — Rank #${d.rank} · Overall total ${_dur(d.overallAvgSeconds)}')]);
+    sheet.appendRow([xls.TextCellValue('${d.participantName} — ${d._numberAndRank} · Overall total ${_dur(d.overallAvgSeconds)}')]);
     sheet.appendRow([xls.TextCellValue('')]);
     for (final day in d.days) {
       sheet.appendRow([xls.TextCellValue('Day ${day.date} — ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}')]);
@@ -120,7 +124,7 @@ class RecordExporter {
         pageFormat: PdfPageFormat.a4,
         build: (ctx) => [
           pw.Header(level: 0, child: pw.Text('${d.participantName} - Race Record', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold))),
-          pw.Text('Rank #${d.rank}  ·  ${d.overallReturnedCount} landed  ·  Overall avg ${_pdfDur(d.overallAvgSeconds)}'),
+          pw.Text('${d._numberAndRank}  ·  ${d.overallReturnedCount} landed  ·  Overall avg ${_pdfDur(d.overallAvgSeconds)}'),
           pw.SizedBox(height: 12),
           for (final day in d.days) ...[
             pw.SizedBox(height: 8),
@@ -148,7 +152,7 @@ class RecordExporter {
   static Future<void> shareImage(ParticipantExportData d) async {
     const w = 1080.0;
     final lines = <String>[
-      'Rank #${d.rank}  ·  ${d.overallReturnedCount} landed',
+      '${d._numberAndRank}  ·  ${d.overallReturnedCount} landed',
       'Overall total   ${_dur(d.overallAvgSeconds)}',
       '',
       ...d.days.expand((day) => [
@@ -202,7 +206,7 @@ class RecordExporter {
         '',
         if (d.rows.isEmpty) 'No results yet',
         for (final (i, r) in d.rows.indexed)
-          '${i + 1}. ${r.name} — ${_dur(r.totalSeconds)} (${r.returnedCount} landed)',
+          '${i + 1}. ${r.name}${r.loftNumber == null ? '' : ' (loft no. ${r.loftNumber})'} — ${_dur(r.totalSeconds)} (${r.returnedCount} landed)',
         '',
         'Shared from PigeonFly',
       ].join('\n');
@@ -210,11 +214,11 @@ class RecordExporter {
   static Future<void> shareStandingsText(StandingsExportData d) =>
       Share.share(buildStandingsText(d), subject: d.tournamentTitle);
 
-  static const _standingsHeader = ['Rank', 'Participant', 'Landed', 'Total time'];
+  static const _standingsHeader = ['Rank', 'Loft no.', 'Participant', 'Landed', 'Total time'];
 
   static List<List<String>> _standingsCells(StandingsExportData d) => [
         for (final (i, r) in d.rows.indexed)
-          ['${i + 1}', r.name, '${r.returnedCount}', _dur(r.totalSeconds)],
+          ['${i + 1}', '${r.loftNumber ?? ''}', r.name, '${r.returnedCount}', _dur(r.totalSeconds)],
       ];
 
   static List<int>? buildStandingsExcel(StandingsExportData d) {

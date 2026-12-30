@@ -36,23 +36,23 @@ void main() {
       tournamentTitle: 'Azadi cup — 2026',
       organizerName: 'شہباز',
       rows: [
-        (name: 'Ali', returnedCount: 3, totalSeconds: 48060),
-        (name: 'احمد', returnedCount: 0, totalSeconds: null),
+        (name: 'Ali', loftNumber: 2, returnedCount: 3, totalSeconds: 48060),
+        (name: 'احمد', loftNumber: 1, returnedCount: 0, totalSeconds: null),
       ],
     );
 
     test('text lists everyone in order', () {
       expect(
         RecordExporter.buildStandingsText(data),
-        allOf(contains('1. Ali — 13h 21m 0s (3 landed)'), contains('2. احمد — — (0 landed)')),
+        allOf(contains('1. Ali (loft no. 2) — 13h 21m 0s (3 landed)'), contains('2. احمد (loft no. 1) — — (0 landed)')),
       );
     });
 
     test('Excel holds the names and totals', () {
       final sheet = Excel.decodeBytes(RecordExporter.buildStandingsExcel(data)!).tables.values.first;
       final cells = sheet.rows.map((r) => r.map((c) => c?.value.toString()).toList()).toList();
-      expect(cells, contains(equals(['1', 'Ali', '3', '13h 21m 0s'])));
-      expect(cells.last[1], 'احمد');
+      expect(cells, contains(equals(['1', '2', 'Ali', '3', '13h 21m 0s'])));
+      expect(cells.last[2], 'احمد');
     });
 
     test('PDF is created', () async {

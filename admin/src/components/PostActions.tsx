@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { mediaSrc } from '@/lib/api';
 import { fmtCount, fmtDateTime } from '@/lib/format';
 import { Posts, type AdminPost, type PostAction } from '@/lib/posts';
+import { askFirst } from './Confirm';
 import { Avatar, Kind, Modal } from './ui';
 
 /** Pin, hide, show again and delete. */
@@ -12,7 +13,10 @@ export function PostActions({ post: p, onDone, onError }: { post: AdminPost; onD
   const [busy, setBusy] = useState(false);
   if (p.is_deleted) return null;
   async function act(action: PostAction) {
-    if (action === 'remove' && !window.confirm(`Delete this post by ${p.author.display_name}?`)) return;
+    if (
+      action === 'remove' &&
+      !(await askFirst({ title: 'Delete this post?', text: `The post by ${p.author.display_name} disappears from the app for everyone.`, button: 'Delete', danger: true }))
+    ) return;
     setBusy(true);
     try {
       await Posts.act(p.id, action);

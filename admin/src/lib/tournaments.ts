@@ -44,6 +44,8 @@ export interface Day {
 
 export interface Loft {
   id: string;
+  /** By order of joining, not the position. */
+  loft_number: number;
   name: string;
   photo_url: string | null;
   contact_no: string | null;

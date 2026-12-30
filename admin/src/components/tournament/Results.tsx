@@ -24,6 +24,7 @@ const pigeons = (n: number) => `${n} ${n === 1 ? 'pigeon' : 'pigeons'}`;
 const place = (loft: Loft) => [loft.address, loft.phone ?? loft.contact_no].filter(Boolean).join(', ');
 /** The days added up, so the total is always what the table shows. */
 const total = (loft: Loft) => loft.days.reduce((sum, d) => ({ seconds: sum.seconds + d.total_seconds, landed: sum.landed + d.landed }), { seconds: 0, landed: 0 });
+const LoftNumber = ({ loft }: { loft: Loft }) => <span className="tag blue">Loft no. {loft.loft_number}</span>;
 const ranked = (lofts: Loft[], seconds: (loft: Loft) => number) => [...lofts].sort((a, b) => seconds(b) - seconds(a));
 
 /** Who is first, in one sentence. */
@@ -117,7 +118,7 @@ function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (d
         <table className="score">
           <thead>
             <tr>
-              <th>Loft</th>
+              <th><div className="score-loft"><span>Place</span><span>Loft</span></div></th>
               <th>Total time</th>
               {t.days.map((d) => (
                 <th key={d.id}>Day {d.day_number}<small>{d.state === 'today' ? 'Today' : fmtCalendar(d.date)}</small></th>
@@ -137,7 +138,7 @@ function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (d
                     <span className="num">{i + 1}</span>
                     <Avatar name={l.name} url={l.photo_url} size={36} />
                     <div>
-                      <b>{l.name}</b>
+                      <b>{l.name}</b> <LoftNumber loft={l} />
                       <small>{place(l)}</small>
                       {l.days.length > 0 && (
                         <button type="button" className="linkbtn" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter((x) => x !== l.id) : [...open, l.id])}>
@@ -252,6 +253,7 @@ function OneDay({ t, day, busy, openLoft, setOpenLoft, onLanding, onDeleteLandin
               <Avatar name={l.name} url={l.photo_url} size={36} />
               <span className="who2">
                 <b>{l.name}</b>
+                <LoftNumber loft={l} />
                 <span>{r ? `${r.landed} of ${pigeons(t.pigeon_count)} came home` : day.state === 'today' ? 'No pigeon home yet' : 'No pigeon came home'}</span>
               </span>
               <span className="mid">{!!r?.to_check && <span className="tag amber">{r.to_check} to check</span>}</span>

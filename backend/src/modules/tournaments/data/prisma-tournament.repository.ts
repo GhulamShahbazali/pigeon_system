@@ -23,6 +23,7 @@ import {
 } from '../domain/tournament.errors';
 import { NotFoundError, UnprocessableError } from '../../../shared/errors/common-errors';
 import { addDays, zonedToUtc } from '../../../shared/date/tz';
+import { loftNumbers } from '../domain/loft-numbers';
 import { getTodayInTimezone, tournamentPhase } from '../domain/tournament-phase';
 
 function dayRows(
@@ -679,11 +680,12 @@ export class PrismaTournamentRepository implements ITournamentRepository {
 
   /** Overall order, each participant with their result on every day they landed. */
   async standings(tournamentId: string): Promise<any[]> {
-    const [participants, perDay] = await Promise.all([
+    const [participants, everJoined, perDay] = await Promise.all([
       this.prisma.tournamentParticipant.findMany({
         where: { tournamentId, deletedAt: null },
         orderBy: [{ overallAvgSeconds: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
       }),
+      this.everJoined(tournamentId),
       this.prisma.pigeonFlight.groupBy({
         by: ['participantId', 'dayId'],
         where: { tournamentId },
@@ -691,8 +693,10 @@ export class PrismaTournamentRepository implements ITournamentRepository {
         _count: { _all: true },
       }),
     ]);
+    const numbers = loftNumbers(everJoined);
     return participants.map((p) => ({
       ...p,
+      loftNumber: numbers.get(p.id),
       days: perDay
         .filter((d) => d.participantId === p.id)
         .map((d) => ({
@@ -701,6 +705,14 @@ export class PrismaTournamentRepository implements ITournamentRepository {
           returnedCount: d._count._all,
         })),
     }));
+  }
+
+  /** For the loft numbers, so the removed ones are in it too. */
+  private everJoined(tournamentId: string) {
+    return this.prisma.tournamentParticipant.findMany({
+      where: { tournamentId },
+      select: { id: true, createdAt: true },
+    });
   }
 
   async participantDays(tournamentId: string, participantId: string): Promise<any> {
@@ -716,7 +728,8 @@ export class PrismaTournamentRepository implements ITournamentRepository {
         flights: { where: { participantId }, orderBy: { durationSeconds: 'desc' } },
       },
     });
-    return { participant, days };
+    const loftNumber = loftNumbers(await this.everJoined(tournamentId)).get(participantId);
+    return { participant: { ...participant, loftNumber }, days };
   }
 
   async toggleFollow(tournamentId: string, userId: string, follow: boolean): Promise<void> {

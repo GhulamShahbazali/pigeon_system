@@ -162,7 +162,8 @@ export class AddParticipantUseCase {
       participantName: input.name,
     });
 
-    return Ok(participant);
+    const { loftNumber } = standings.find((p) => p.id === participant.id) ?? {};
+    return Ok({ ...participant, loftNumber });
   }
 }
 

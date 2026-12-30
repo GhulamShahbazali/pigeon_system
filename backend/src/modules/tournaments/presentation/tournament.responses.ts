@@ -50,6 +50,8 @@ export function toParticipantRow(p: any) {
     id: p.id,
     name: p.name,
     photo_url: p.photoUrl,
+    // By order of joining; `position` is the ranking.
+    loft_number: p.loftNumber ?? null,
     position: p.position,
     overall_avg_seconds: p.overallAvgSeconds,
     overall_returned_count: p.overallReturnedCount,
@@ -72,6 +74,7 @@ export function toParticipantDetail(data: any) {
       contact_no: p.contactNo,
       phone: p.phone,
       address: p.address,
+      loft_number: p.loftNumber ?? null,
       position: p.position,
       overall_avg_seconds: p.overallAvgSeconds,
       overall_returned_count: p.overallReturnedCount,

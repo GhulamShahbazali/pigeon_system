@@ -85,6 +85,7 @@
 | T18 | Contact number ("chat no") | **optional** | ✅ |
 | T19 | Phone number | **optional** | ✅ |
 | T20 | Address | **optional** | ✅ |
+| T20b | **Loft number (chhat number)** | **automatic, by order of joining**: the first participant added is 1, the next 2. It is **not** the position and never changes with the results; when a participant is removed the others keep their numbers. Shown beside the name in the app, the exports and the admin panel | ✅ |
 | T21 | Is a participant a PigeonFly user account, or just a record? | ❓ | ❓ |
 
 ### 2.4 Flights, days & averages

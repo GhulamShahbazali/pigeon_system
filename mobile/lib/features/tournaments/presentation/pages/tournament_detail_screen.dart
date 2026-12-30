@@ -15,6 +15,7 @@ import '../../../../core/widgets/app_button.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../data/models/tournament_detail_model.dart';
 import '../../data/tournaments_repository.dart';
+import '../widgets/loft_name.dart';
 import '../widgets/tournament_contact_dialog.dart';
 import '../widgets/tournament_cover.dart';
 import '../widgets/tournament_share_dialog.dart';
@@ -238,7 +239,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
       return;
     }
 
-    String selectedParticipantId = _standings.first.id;
+    final lofts = byLoftNumber(_standings);
+    String selectedParticipantId = lofts.first.id;
     final today = t.days.indexWhere((d) => d.isToday);
     int selectedDayIdx = _selectedDayIndex ?? (today == -1 ? 0 : today);
     if (selectedDayIdx >= t.days.length) selectedDayIdx = 0;
@@ -295,10 +297,14 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                       child: DropdownButton<String>(
                         value: selectedParticipantId,
                         isExpanded: true,
-                        items: _standings.map((p) {
+                        items: lofts.map((p) {
                           return DropdownMenuItem<String>(
                             value: p.id,
-                            child: Text(p.name, style: AppTextStyles.bodyBold),
+                            child: Text(
+                              p.loftNumber == null ? p.name : '${s.loftNumber(p.loftNumber!)} · ${p.name}',
+                              overflow: TextOverflow.ellipsis,
+                              style: AppTextStyles.bodyBold,
+                            ),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -926,6 +932,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
             _RankRow(
               rank: row.rank,
               name: row.participant.name,
+              loftNumber: row.participant.loftNumber,
               photoUrl: row.participant.photoUrl,
               meta: s.birdsLanded(row.returnedCount),
               avg: row.rank == null ? '—' : formatHours(row.totalSeconds),
@@ -1026,7 +1033,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
             ),
           )
         else
-          ..._standings.map((p) {
+          ...byLoftNumber(_standings).map((p) {
             return InkWell(
               borderRadius: BorderRadius.circular(14),
               onTap: () => _openParticipantDetail(p.id, p.name, p.position ?? 1),
@@ -1046,7 +1053,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text(p.name, style: AppTextStyles.bodyBold),
+                          LoftName(name: p.name, number: p.loftNumber),
                           Text(s.averageLine(p.formattedAverage), style: AppTextStyles.caption),
                         ],
                       ),
@@ -1220,6 +1227,7 @@ class _RankRow extends StatelessWidget {
   /// Null while none of their pigeons has landed.
   final int? rank;
   final String name;
+  final int? loftNumber;
   final String meta;
   final String avg;
   final String? photoUrl;
@@ -1228,6 +1236,7 @@ class _RankRow extends StatelessWidget {
   const _RankRow({
     required this.rank,
     required this.name,
+    required this.loftNumber,
     required this.meta,
     required this.avg,
     this.photoUrl,
@@ -1274,7 +1283,7 @@ class _RankRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(name, style: AppTextStyles.bodyBold),
+                      LoftName(name: name, number: loftNumber),
                       Text(meta, style: AppTextStyles.caption),
                     ],
                   ),

@@ -483,7 +483,11 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
 
                         // Winner Meta
                         Text(
-                          s.firstOf(_standings.length, s.daysCount(tournament.numDays)),
+                          [
+                            if (winner?.loftNumber case final number?) s.loftNumber(number),
+                            s.firstOf(_standings.length, s.daysCount(tournament.numDays)),
+                          ].join(' · '),
+                          textAlign: TextAlign.center,
                           style: AppTextStyles.caption.copyWith(
                             color: Colors.white.withValues(alpha: 0.72),
                             fontSize: 13,

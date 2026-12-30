@@ -3,6 +3,7 @@
 import { useCallback, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
+import { askFirst } from '@/components/Confirm';
 import UserActionDialog, { type UserAction } from '@/components/UserActionDialog';
 import History from '@/components/tournament/History';
 import Problems from '@/components/tournament/Problems';
@@ -35,8 +36,8 @@ export default function TournamentPage() {
     );
   }
 
-  const act = (action: Parameters<typeof Tournaments.act>[1], message: string, ask?: string) =>
-    (!ask || window.confirm(ask)) && run(() => Tournaments.act(id, action), message);
+  const act = async (action: Parameters<typeof Tournaments.act>[1], message: string, ask?: Parameters<typeof askFirst>[0]) =>
+    (!ask || (await askFirst(ask))) && run(() => Tournaments.act(id, action), message);
   /** For a window: throws to keep it open, closes it when saved. */
   const save = (work: () => Promise<unknown>, message: string) => async () => {
     await work();
@@ -93,10 +94,10 @@ export default function TournamentPage() {
                   <button className="btn ghost sm" disabled={busy} onClick={() => act('reopen', 'Open again')}>Open again</button>
                 ) : (
                   t.phase !== 'completed' && (
-                    <button className="btn ghost sm" disabled={busy} onClick={() => act('end', 'The tournament has ended', `End "${t.title}" now? The organizer cannot add landings after this.`)}>End now</button>
+                    <button className="btn ghost sm" disabled={busy} onClick={() => act('end', 'The tournament has ended', { title: `End ${t.title} now?`, text: 'The organizer cannot add pigeons after this. You can open it again.', button: 'End it' })}>End now</button>
                   )
                 )}
-                <button className="btn ghost sm redtext" disabled={busy} onClick={() => act('delete', 'Deleted. You can bring it back.', `Delete "${t.title}"? It disappears from the app.`)}>Delete</button>
+                <button className="btn ghost sm redtext" disabled={busy} onClick={() => act('delete', 'Deleted. You can bring it back.', { title: `Delete ${t.title}?`, text: 'It disappears from the app for everyone. Its data is kept, and you can bring it back.', button: 'Delete', danger: true })}>Delete</button>
               </>
             )}
           </div>
@@ -121,12 +122,17 @@ export default function TournamentPage() {
         onDay={setDay}
         onAddLoft={() => setOpen({ what: 'loft' })}
         onLoft={(loft) => setOpen({ what: 'loft', loft })}
-        onRemoveLoft={(loft) =>
-          window.confirm(`Remove ${loft.name}? Their results leave the ranking.`) && run(() => Tournaments.removeLoft(id, loft.id), `${loft.name} was removed`)
+        onRemoveLoft={async (loft) =>
+          (await askFirst({
+            title: `Remove ${loft.name}?`,
+            text: `Loft no. ${loft.loft_number} leaves the app and the ranking, and the places below move up. Its data is kept, not erased.`,
+            button: 'Remove',
+            danger: true,
+          })) && run(() => Tournaments.removeLoft(id, loft.id), `${loft.name} was removed`)
         }
         onLanding={(loft, landing) => setOpen({ what: 'landing', loft, landing })}
-        onDeleteLanding={(loft, landing) =>
-          window.confirm(`Delete ${landing.pigeon_name} of ${loft.name}?`) &&
+        onDeleteLanding={async (loft, landing) =>
+          (await askFirst({ title: `Delete ${landing.pigeon_name}?`, text: `Its flying time is taken off the total of ${loft.name}.`, button: 'Delete', danger: true })) &&
           run(() => Tournaments.deleteLanding(id, loft.id, landing.id), `${landing.pigeon_name} was deleted`)
         }
       />

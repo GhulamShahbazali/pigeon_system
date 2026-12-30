@@ -5,6 +5,7 @@ import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../data/tournaments_repository.dart';
+import '../widgets/loft_name.dart';
 import '../widgets/tournament_contact_dialog.dart';
 import '../widgets/tournament_share_dialog.dart';
 import '../../data/record_exporter.dart';
@@ -140,9 +141,12 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
     return total;
   }
 
+  int? get _loftNumber => (_participant?['loft_number'] as num?)?.toInt();
+
   ParticipantExportData _buildExportData(String name) {
     return ParticipantExportData(
       participantName: name,
+      loftNumber: _loftNumber,
       rank: widget.rank,
       overallAvgSeconds: _overallTotalSeconds,
       overallReturnedCount: (_participant?['overall_returned_count'] as num?)?.toInt() ?? 0,
@@ -709,7 +713,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(pName, style: AppTextStyles.bodyBold),
+                        LoftName(name: pName, number: _loftNumber),
                         const SizedBox(height: 2),
                         Text(
                           s.rankAndLanded(pRank, _participant?['overall_returned_count'] ?? currentFlights.length),

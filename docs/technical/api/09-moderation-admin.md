@@ -56,7 +56,7 @@ Any tournament, whoever runs it, even when its organizer is hidden. Every write 
 | Method · Path | → | Notes |
 |---------------|---|-------|
 | `GET ?filter=all\|people\|bots\|running\|coming\|finished\|deleted&q=&organizer=&offset=&limit=` | list | `q` matches the name or the organizer; featured first |
-| `GET {id}` | tournament | with days, lofts (totals per day), `late`, `changes` (made by the organizer, not yet put back), `history` (newest 80: `{type, at, text, loft_day}`; type `home` is one loft's whole day, with `loft_day` = name, photo_url, is_removed, day_number, total_seconds and its pigeons, first home first). Counts no view |
+| `GET {id}` | tournament | with days, lofts (`loft_number`, totals per day), `late`, `changes` (made by the organizer, not yet put back), `history` (newest 80: `{type, at, text, loft_day}`; type `home` is one loft's whole day, with `loft_day` = name, photo_url, is_removed, day_number, total_seconds and its pigeons, first home first). Counts no view |
 | `GET {id}/days/{dayId}` | landings | `written_at`, `minutes_late` (0 up to an hour, and for bots), `changed_from`, `by_admin` |
 | `PATCH {id}` | `204` | any field of the create form. After the first landing: `start_date` and `schedule_type` are refused; `num_days` may not drop a day with landings; `fly_time` counts every flight again and may not pass a landing; `pigeon_count` may not go below what a loft already has. All `422` |
 | `POST {id}/actions/{end\|reopen\|feature\|unfeature\|delete\|restore}` | `204` | ended → the organizer gets `409 tournament_ended` on a new landing. Featured → first in every list of the app |

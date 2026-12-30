@@ -91,6 +91,7 @@ One row per flying day (handles alternate-day date gaps explicitly, rather than 
 
 **Rules:**
 - Managed by the **organizer only**.
+- The **loft number** (T20b) is not stored: it is the rank of `created_at` (then `id`) among all rows of the tournament, soft-deleted ones included (`loft-numbers.ts`).
 - A participant records **at most `pigeon_count`** flights per day (enforced in service; see `pigeon_flights`).
 
 ---

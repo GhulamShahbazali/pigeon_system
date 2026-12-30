@@ -523,6 +523,7 @@ class AppStrings {
   String get contactNumberHint => _t('Shown on the tournament — people reach you on WhatsApp or call.', 'ٹورنامنٹ پر نظر آئے گا، لوگ WhatsApp یا کال پر رابطہ کریں گے۔', 'टूर्नामेंट पर दिखेगा, लोग WhatsApp या कॉल से संपर्क करेंगे।', 'يظهر في البطولة ليتواصل معك الناس عبر واتساب أو الاتصال.');
 
   // ── Participants ──
+  String loftNumber(int n) => _t('Loft no. $n', 'چھت نمبر $n', 'छत नंबर $n', 'برج رقم $n');
   String get participant => _t('Participant', 'شریک', 'प्रतिभागी', 'مشارك');
   String get participants => _t('Participants', 'شرکاء', 'प्रतिभागी', 'المشاركون');
   String participantsWithCount(int n) => _t('Participants ($n)', 'شرکاء ($n)', 'प्रतिभागी ($n)', 'المشاركون ($n)');

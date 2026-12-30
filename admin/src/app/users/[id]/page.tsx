@@ -1,5 +1,6 @@
 'use client';
 
+import { askFirst } from '@/components/Confirm';
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
@@ -127,8 +128,8 @@ export default function UserPage() {
               <button className="btn ghost sm" onClick={() => setEditing(true)}>Edit profile</button>
               <button
                 className="btn ghost sm"
-                onClick={() =>
-                  window.confirm(`Sign ${user.display_name} out of all phones?`) &&
+                onClick={async () =>
+                  (await askFirst({ title: `Sign ${user.display_name} out?`, text: 'They have to sign in again on every phone. Nothing is deleted.', button: 'Sign out' })) &&
                   run(() => Users.signOut(id), 'Signed out of all phones')
                 }
               >

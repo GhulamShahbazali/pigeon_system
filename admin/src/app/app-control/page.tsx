@@ -1,5 +1,6 @@
 'use client';
 
+import { askFirst } from '@/components/Confirm';
 import { useEffect, useState } from 'react';
 import PhonePreview from '@/components/PhonePreview';
 import { SwitchRow } from '@/components/ui';
@@ -47,8 +48,8 @@ export default function AppControlPage() {
   };
 
   async function save() {
-    if (draft.maintenance && !window.confirm('Everyone will be locked out of the app until you turn this off. Go on?')) return;
-    if (draft.force_update && !window.confirm(`Phones older than ${now.android_min ?? 'the oldest allowed version'} cannot open the app until they update. Go on?`)) return;
+    if (draft.maintenance && !(await askFirst({ title: 'Close the app for everyone?', text: 'Nobody can use the app until you turn this off again.', button: 'Close the app', danger: true }))) return;
+    if (draft.force_update && !(await askFirst({ title: 'Force everyone to update?', text: `Phones older than ${now.android_min ?? 'the oldest allowed version'} cannot open the app until they update.`, button: 'Force the update', danger: true }))) return;
     setBusy(true);
     setError(null);
     try {

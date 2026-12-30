@@ -34,6 +34,14 @@ void main() {
     expect(ranked(), [('Fahad', 1, 9000), ('Nasser', 2, 8000)]);
   });
 
+  test('lofts are listed as they joined, whatever their place', () {
+    final lofts = [
+      for (final (name, number, place) in [('Third', 3, 1), ('First', 1, 3), ('Second', 2, 2)])
+        ParticipantRowModel.fromJson({'id': name, 'name': name, 'loft_number': number, 'position': place}),
+    ];
+    expect([for (final p in byLoftNumber(lofts)) p.name], ['First', 'Second', 'Third']);
+  });
+
   test('a day is in the future only after today', () {
     TournamentDayModel on(DateTime d) =>
         TournamentDayModel(id: '', dayNumber: 1, date: d.toIso8601String().substring(0, 10));

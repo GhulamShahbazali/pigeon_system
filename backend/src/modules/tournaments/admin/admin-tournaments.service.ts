@@ -5,6 +5,7 @@ import { CacheService } from '../../../shared/cache/cache.service';
 import { EmitService } from '../../../shared/socket/emit.service';
 import { ConflictError, NotFoundError, UnprocessableError } from '../../../shared/errors/common-errors';
 import { zonedToUtc } from '../../../shared/date/tz';
+import { loftNumbers } from '../domain/loft-numbers';
 import { standingsKey } from '../domain/read.use-cases';
 import { getTodayInTimezone, tournamentPhase } from '../domain/tournament-phase';
 import {
@@ -198,6 +199,7 @@ export class AdminTournamentsService {
       }),
     ]);
     const lofts = new Map(t.participants.map((p) => [p.id, p.name]));
+    const numbers = loftNumbers(t.participants);
     const days = new Map(t.days.map((d) => [d.id, d.dayNumber]));
     const inIt = t.participants.filter((p) => !p.deletedAt);
     const addedByAdmin = new Set(changes.filter((c) => c.action === 'add').map((c) => c.flightId));
@@ -303,6 +305,7 @@ export class AdminTournamentsService {
         .sort((a, b) => (b.overallAvgSeconds ?? -1) - (a.overallAvgSeconds ?? -1) || a.name.localeCompare(b.name))
         .map((p) => ({
           id: p.id,
+          loft_number: numbers.get(p.id),
           name: p.name,
           photo_url: p.photoUrl,
           contact_no: p.contactNo,

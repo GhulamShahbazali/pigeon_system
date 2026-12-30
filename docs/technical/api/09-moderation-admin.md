@@ -7,13 +7,48 @@ User-facing report submit + the **SuperAdmin** web-panel endpoints. Admin routes
 ## User-facing
 | Method · Path | Auth | Body → | Notes |
 |---------------|------|--------|-------|
-| `POST /v1/reports` | session | `{ target_type, target_id, reason, note? }` → `201` | rate 20/h; Idempotency-Key |
+| `POST /v1/reports` | session | `{ target_type: post\|tournament\|user\|message\|record, target_id, reason: spam\|abuse\|inappropriate\|betting\|cheating\|other, note? }` → `201` | rate 20/h; Idempotency-Key |
 
-## Admin (`/v1/admin/*`, superadmin only)
+## Safety (`/v1/admin/safety`, superadmin only) · ✅ implemented 2026-12-30
+Reports from people and what the rules caught, as one queue of cases. A case id is `flag:<uuid>` or `report:<target_type>:<target_id>`; all open reports about one thing are one case.
+
 | Method · Path | → | Notes |
 |---------------|---|-------|
-| `GET /v1/admin/reports?status=&offset=&limit=` | `{ data, meta:{total} }` | review queue |
-| `POST /v1/admin/reports/{id}/action` | `204` | `{ action: dismiss\|hide\|remove\|block, note? }` → logs `admin_actions` |
+| `GET ?tab=waiting\|auto\|reported\|settled&offset=&limit=` | cases | each says which step comes next for that person (`next_step`) |
+| `GET settings` · `PATCH settings` | settings | `catch_betting\|abuse\|illegal\|results\|devices\|flood`, `words[]` (3 to 40 letters, at most 200), `first_step\|second_step\|third_step` (`nothing\|warn\|suspend_1\|suspend_7\|suspend_30\|block`), `ask_before_block` |
+| `POST {id}/{action}` | `200 { step, applied }` | `remove`: take it down, count a strike, do the next step (`applied: false` when that is a block and it must be asked first; send `{ block: true }`). `warn` · `block`: do just that. `ok`: nothing wrong, show it again. `undo`: put a changed landing back |
+
+**What the rules do.** Post or tournament with a caught word: saved, but only its author sees it until the SuperAdmin decides. Message or name with a caught word: refused, `422 text_not_allowed`; the text of a message is never kept (AD14). Too many posts, tournaments or messages in a short time: `429`. A landing written or changed long after it happened, and more than 3 people on one phone: only put in the queue. Bots are never caught. Photos, and the names of lofts and pigeons, are not checked.
+
+## Overview, records, log (`/v1/admin/*`, superadmin only) · ✅ implemented 2026-12-30
+| Method · Path | → | Notes |
+|---------------|---|-------|
+| `GET overview` | dashboard | people, tournaments and posts apart from bots; new people for 14 days (Pakistan time); what needs a decision |
+| `GET log?kind=all\|people\|content\|settings&offset=&limit=` | list | every write in the panel, newest first; read only |
+| `GET records?filter=live\|finished\|people\|bots&q=&offset=&limit=` | list | private records are only counted, `meta.private_count` (AD8) |
+| `POST records/{id}/end` · `DELETE records/{id}` | `204` | end a live record; soft delete |
+
+## Message to many (`/v1/admin/broadcasts`, superadmin only) · ✅ implemented 2026-12-30
+| Method · Path | → | Notes |
+|---------------|---|-------|
+| `GET` · `GET countries` | lists | sent and planned ones; countries people come from |
+| `POST reach` | how many people, and how many of them by push | `{ audience }` |
+| `POST` | `201 { id }` | `{ kind: notification\|message\|update, title?, body?, strict?, audience: { who: everyone\|country\|platform\|inactive, value? }, opens: { type: tournament\|post\|link, value } \| null, send_at? }` |
+| `POST try` | `204` | the same plus `username`: only that person gets it, now |
+| `POST {id}/cancel` | `204` | only before it is sent |
+
+Sent by the scheduler process, which looks every 10 seconds. It goes on after a restart and nobody gets it twice. A link arrives as `link_url` in the notification's data and opens in the browser (app 1.2.0 and newer).
+
+## Ads (superadmin only, but the first two) · ✅ implemented 2026-12-30
+The SuperAdmin's own ads; no ad network. The app gets them in `app/me/status` (see [§12](12-app-control.md)).
+
+| Method · Path | → | Notes |
+|---------------|---|-------|
+| `POST /v1/ads/{id}/view` · `click` | `204` | anyone signed in; each person counts at most once an hour |
+| `GET /v1/admin/ads` | `{ settings, ads[] }` | with `view_count` and `click_count` |
+| `PATCH /v1/admin/ads/settings` | `204` | `enabled, between_posts, posts_gap (3 to 50), tournament_list, tournament_page, full_screen, full_screen_per_day (1 to 10), app_open` |
+| `POST /v1/admin/ads` · `PATCH {id}` | `201 { id }` · `204` | the whole ad: `{ title, body?, image_url?, link_url? (https only), button_text?, active, starts_at?, ends_at? }` |
+| `DELETE /v1/admin/ads/{id}` | `204` | soft |
 
 ## Tournaments (`/v1/admin/tournaments`, superadmin only) · ✅ implemented 2026-12-30
 Any tournament, whoever runs it, even when its organizer is hidden. Every write is logged in `admin_actions`, refreshes the standings and sends `tournament.update`. Times are `HH:MM` on the organizer's clock.

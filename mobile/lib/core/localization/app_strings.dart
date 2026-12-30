@@ -646,6 +646,9 @@ class AppStrings {
   String get updateBody => _t('A new version is ready.', 'نیا ورژن تیار ہے۔', 'नया संस्करण तैयार है।', 'يتوفر إصدار جديد.');
   String get warningTitle => _t('A warning about your account', 'آپ کے اکاؤنٹ کے بارے میں تنبیہ', 'आपके खाते के बारे में चेतावनी', 'تحذير بشأن حسابك');
   String get adminMessageTitle => _t('A message from PigeonFly', 'PigeonFly کی طرف سے پیغام', 'PigeonFly की ओर से संदेश', 'رسالة من PigeonFly');
+  String get close => _t('Close', 'بند کریں', 'बंद करें', 'إغلاق');
+  String get adLabel => _t('Ad', 'اشتہار', 'विज्ञापन', 'إعلان');
+  String get seeMore => _t('See more', 'مزید دیکھیں', 'और देखें', 'اعرف المزيد');
   String get ok => _t('OK', 'ٹھیک ہے', 'ठीक है', 'حسنًا');
   String get updateNow => _t('Update now', 'ابھی اپڈیٹ کریں', 'अभी अपडेट करें', 'حدّث الآن');
   String get later => _t('Later', 'بعد میں', 'बाद में', 'لاحقًا');

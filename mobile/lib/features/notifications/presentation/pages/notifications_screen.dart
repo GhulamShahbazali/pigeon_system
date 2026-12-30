@@ -4,6 +4,7 @@ import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/utils/contact_launcher.dart';
 import '../../data/notifications_repository.dart';
 import '../../data/unread_badges.dart';
 
@@ -140,8 +141,13 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
     return InkWell(
       onTap: () {
         _markOne(n);
+        final link = n.linkUrl;
         final route = n.route;
-        if (route != null) context.push(route);
+        if (link != null) {
+          openLink(link);
+        } else if (route != null) {
+          context.push(route);
+        }
       },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),

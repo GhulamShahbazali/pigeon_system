@@ -12,10 +12,10 @@ What the app must show in front of a person, and the switches behind it. ✅ imp
 | `GET /v1/admin/app-config` | superadmin | config + `versions[]` | how many phones have each version |
 | `PATCH /v1/admin/app-config` | superadmin | config | any of the fields; `422` when the oldest allowed is newer than the newest, or an update is forced without a newest version |
 
-**Status:** `{ dialogs[], notice, support_whatsapp, privacy_url, terms_url, features{posting, chat, tournaments, go_live, signups} }`
+**Status:** `{ dialogs[], notice, support_whatsapp, privacy_url, terms_url, features{posting, chat, tournaments, go_live, signups} }`. `app/me/status` also has `ads`: `{ posts_gap, tournament_list, tournament_page, full_screen_per_day, app_open, items[{ id, title, body, image_url, link_url, button_text }] }`, everything 0 or false when no ad is running; visitors see no ads
 
 **Dialog:** `{ type: maintenance|suspended|blocked|update|warning|message, id, title, message, dismissible, until, url }`. Shown one at a time, in the order given. `title`/`message` null = the app writes it in the person's language. `id` set = report closing it with `ack`.
 
 **Features off:** `403 feature_off`, `details.feature`, on `POST posts`, `POST messages`, `POST tournaments`, `POST records/{id}/go-live`, `POST me/records` with `privacy=live`, `POST auth/complete-signup`. SuperAdmin and bots are not held back.
 
-**Socket:** `app.status` (empty payload) → ask for the status again. To one person after an action on them, to everybody after a config change. The config is cached for 10 s in each process.
+**Socket:** `app.status` (empty payload) → ask for the status again. To one person after an action on them, to everybody after a config or ads change. The config is cached for 10 s in each process.

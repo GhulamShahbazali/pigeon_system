@@ -4,14 +4,15 @@ import { useState } from 'react';
 import Link from 'next/link';
 import { Confirm, SwitchRow } from '@/components/ui';
 import { Admin, type Split } from '@/lib/admin';
+import { Ads } from '@/lib/ads';
 import { AppControl } from '@/lib/appControl';
 import { Bots } from '@/lib/bots';
 import { fmtCalendar, fmtCount } from '@/lib/format';
 import { useAdminPage } from '@/lib/useAdminPage';
 
 const load = async () => {
-  const [overview, app] = await Promise.all([Admin.dashboard(), AppControl.get()]);
-  return { overview, app };
+  const [overview, app, ads] = await Promise.all([Admin.dashboard(), AppControl.get(), Ads.get()]);
+  return { overview, app, ads: ads.settings.enabled };
 };
 
 function phonesText(phones: { version: string | null; count: number }[]): string {
@@ -27,7 +28,7 @@ export default function DashboardPage() {
   const { data, error, said, busy, run } = useAdminPage(load, []);
   const [closing, setClosing] = useState(false);
   if (!data) return error ? <div className="err">{error}</div> : <p className="muted">Loading…</p>;
-  const { overview: o, app } = data;
+  const { overview: o, app, ads } = data;
 
   const days = o.new_people;
   const top = Math.max(...days.map((d) => d.count), 1);
@@ -81,6 +82,13 @@ export default function DashboardPage() {
             on={!app.maintenance}
             disabled={busy}
             onChange={(on) => (on ? void run(() => AppControl.save({ maintenance: false }), 'The app is open') : setClosing(true))}
+          />
+          <SwitchRow
+            title="Ads"
+            hint={ads ? 'People see your ads' : 'Nobody sees ads'}
+            on={ads}
+            disabled={busy}
+            onChange={(on) => void run(() => Ads.save({ enabled: on }), on ? 'Ads are on' : 'Nobody sees ads')}
           />
           <SwitchRow
             title="Bots"

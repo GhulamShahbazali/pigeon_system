@@ -3,6 +3,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_state.dart';
+import '../../../../core/ads/ad_widgets.dart';
+import '../../../../core/ads/ads_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -26,6 +28,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
 
   /// This screen's place in the bottom bar.
   static const _navIndex = 1;
+  final _ads = sl<AdsService>();
   int _selectedSegment = 0;
   bool _isLoading = true;
   bool _refreshing = false;
@@ -262,30 +265,39 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
     return RefreshIndicator(
       color: AppColors.brand,
       onRefresh: _fetchTournaments,
-      child: ListView.builder(
-        padding: const EdgeInsets.symmetric(vertical: 10),
-        itemCount: _tournaments.length,
-        itemBuilder: (context, index) {
-          final item = _tournaments[index];
-          return TournamentCard(
-            title: item.title,
-            organizer: item.organizer?.displayName ?? s.organizer,
-            days: item.daysDisplay,
-            schedule: item.scheduleDisplay,
-            pigeons: item.pigeonCount,
-            likes: item.likeCount,
-            views: item.viewCount.toString(),
-            phase: item.phase,
-            avatarUrl: item.organizer?.photoUrl,
-            coverUrl: item.coverUrl,
-            coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
-            onOrganizerTap: () {
-              final oid = item.organizer?.id;
-              if (oid != null && oid.isNotEmpty) {
-                context.push('/user/$oid?name=${Uri.encodeComponent(item.organizer?.displayName ?? '')}');
-              }
+      child: ListenableBuilder(
+        listenable: _ads,
+        builder: (context, _) {
+          final slots = AdSlots(_tournaments.length, _ads.listGap);
+          return ListView.builder(
+            padding: const EdgeInsets.symmetric(vertical: 10),
+            itemCount: slots.count,
+            itemBuilder: (context, position) {
+              final ad = slots.adAt(position);
+              if (ad != null) return AdBanner(ads: _ads, ad: _ads.pick(ad)!);
+              final index = slots.itemAt(position);
+              final item = _tournaments[index];
+              return TournamentCard(
+                title: item.title,
+                organizer: item.organizer?.displayName ?? s.organizer,
+                days: item.daysDisplay,
+                schedule: item.scheduleDisplay,
+                pigeons: item.pigeonCount,
+                likes: item.likeCount,
+                views: item.viewCount.toString(),
+                phase: item.phase,
+                avatarUrl: item.organizer?.photoUrl,
+                coverUrl: item.coverUrl,
+                coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
+                onOrganizerTap: () {
+                  final oid = item.organizer?.id;
+                  if (oid != null && oid.isNotEmpty) {
+                    context.push('/user/$oid?name=${Uri.encodeComponent(item.organizer?.displayName ?? '')}');
+                  }
+                },
+                onTap: () => _openTournament(item.id),
+              );
             },
-            onTap: () => _openTournament(item.id),
           );
         },
       ),

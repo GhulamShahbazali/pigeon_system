@@ -27,6 +27,7 @@ const GROUPS: NavItem[][] = [
   [
     { href: '/bots', icon: 'bots', label: 'Bots', bar: 'Bots' },
     { href: '/notifications', icon: 'notifications', label: 'Notifications' },
+    { href: '/ads', icon: 'ads', label: 'Ads' },
   ],
   [
     { href: '/app-control', icon: 'app', label: 'App control' },

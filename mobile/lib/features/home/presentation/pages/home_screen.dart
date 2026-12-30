@@ -4,6 +4,8 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_event.dart';
 import '../../../../app/bloc/navigation_state.dart';
+import '../../../../core/ads/ad_widgets.dart';
+import '../../../../core/ads/ads_service.dart';
 import '../../../../core/app_status/app_status_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/network/socket_service.dart';
@@ -41,6 +43,7 @@ class _HomeScreenState extends State<HomeScreen> {
   final JsonCacheService _cache = sl<JsonCacheService>();
   final UnreadBadges _unread = sl<UnreadBadges>();
   final _appStatus = sl<AppStatusService>();
+  final _ads = sl<AdsService>();
 
   static const int _homeTabIndex = 0;
   bool _refreshing = false;
@@ -539,35 +542,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   ),
                 )
               else
-                SliverList(
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      final post = _posts[index];
-                      return PostCard(
-                        authorName: post.author.displayName,
-                        avatarUrl: post.author.photoUrl,
-                        timeAgo: s.timeAgoIso(post.createdAt),
-                        content: post.content,
-                        imageUrl: post.imageUrl,
-                        likes: _postLikeCounts[post.id] ?? post.likeCount,
-                        shares: _postShareCounts[post.id] ?? post.shareCount,
-                        views: (_postViewCounts[post.id] ?? post.viewCount).toString(),
-                        isLiked: _likedPostIds.contains(post.id),
-                        onLikePressed: () => _togglePostLike(post.id),
-                        onTap: () async {
-                          final hidden = await context.push<bool>('/posts/detail', extra: post);
-                          if (hidden == true && mounted) {
-                            setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
-                          }
+                ListenableBuilder(
+                  listenable: _ads,
+                  builder: (context, _) {
+                    final slots = AdSlots(_posts.length, _ads.postsGap);
+                    return SliverList(
+                      delegate: SliverChildBuilderDelegate(
+                        (context, index) {
+                          final ad = slots.adAt(index);
+                          if (ad != null) return AdCard(ads: _ads, ad: _ads.pick(ad)!);
+                          final post = _posts[slots.itemAt(index)];
+                          return PostCard(
+                            authorName: post.author.displayName,
+                            avatarUrl: post.author.photoUrl,
+                            timeAgo: s.timeAgoIso(post.createdAt),
+                            content: post.content,
+                            imageUrl: post.imageUrl,
+                            likes: _postLikeCounts[post.id] ?? post.likeCount,
+                            shares: _postShareCounts[post.id] ?? post.shareCount,
+                            views: (_postViewCounts[post.id] ?? post.viewCount).toString(),
+                            isLiked: _likedPostIds.contains(post.id),
+                            onLikePressed: () => _togglePostLike(post.id),
+                            onTap: () async {
+                              final hidden = await context.push<bool>('/posts/detail', extra: post);
+                              if (hidden == true && mounted) {
+                                setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
+                              }
+                            },
+                            onAuthorTap: () => context.push(
+                              '/user/${post.author.id}',
+                              extra: post.author,
+                            ),
+                          );
                         },
-                        onAuthorTap: () => context.push(
-                          '/user/${post.author.id}',
-                          extra: post.author,
-                        ),
-                      );
-                    },
-                    childCount: _posts.length,
-                  ),
+                        childCount: slots.count,
+                      ),
+                    );
+                  },
                 ),
 
               const SliverToBoxAdapter(

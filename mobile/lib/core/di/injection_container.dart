@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 import '../network/api_client.dart';
 import '../network/socket_service.dart';
+import '../ads/ads_service.dart';
 import '../app_status/app_status_service.dart';
 import '../local_storage/secure_storage_service.dart';
 import '../local_storage/json_cache_service.dart';
@@ -48,6 +49,11 @@ Future<void> initDependencies() async {
   sl.registerSingleton<AppStatusService>(appStatus);
   apiClient.onAccountRefused = appStatus.refresh;
   socket.onAppStatus((_) => appStatus.refresh());
+
+  // 3d. The SuperAdmin's own ads arrive with the same answer
+  final ads = AdsService(apiClient, sl<JsonCacheService>());
+  sl.registerSingleton<AdsService>(ads);
+  appStatus.addListener(() => ads.update(appStatus.info.ads));
 
   // 4. Feature Repositories
   sl.registerLazySingleton<TournamentsRepository>(() => TournamentsRepository(sl<ApiClient>()));

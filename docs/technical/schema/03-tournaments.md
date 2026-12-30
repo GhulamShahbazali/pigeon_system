@@ -35,6 +35,7 @@
 | `featured_at` | timestamp | No | set by the SuperAdmin: first in every list |
 | `created_at` | timestamp | Yes | |
 | `updated_at` | timestamp | Yes | |
+| `hidden_at` | timestamp | No | set = only its organizer sees it (caught by the safety rules, or hidden by the SuperAdmin) |
 | `deleted_at` | timestamp | No | soft delete (keep — participants/flights reference it) |
 
 **Indexes:**

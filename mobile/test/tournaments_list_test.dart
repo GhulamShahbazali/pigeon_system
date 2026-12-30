@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pigeon_system/app/bloc/navigation_bloc.dart';
 import 'package:pigeon_system/app/bloc/navigation_event.dart';
+import 'package:pigeon_system/core/ads/ads_service.dart';
 import 'package:pigeon_system/core/di/injection_container.dart';
 import 'package:pigeon_system/core/local_storage/json_cache_service.dart';
 import 'package:pigeon_system/core/local_storage/secure_storage_service.dart';
@@ -36,6 +37,11 @@ class _Tournaments extends TournamentsRepository {
   }
 }
 
+class _NoApi implements ApiClient {
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   late _Tournaments repo;
 
@@ -43,6 +49,7 @@ void main() {
     repo = _Tournaments();
     sl.registerSingleton<TournamentsRepository>(repo);
     sl.registerSingleton<JsonCacheService>(_NoCache());
+    sl.registerSingleton<AdsService>(AdsService(_NoApi(), sl<JsonCacheService>()));
   });
   tearDown(sl.reset);
 

@@ -32,9 +32,17 @@ The server decides; the app only draws. `GET /v1/app/me/status` returns the dial
 - Apps from before 1.1.0 do not know these dialogs. A suspended or blocked person is still refused by the server there.
 - A dialog appears within seconds if the app is open (socket `app.status`), otherwise when the app is next opened or brought back.
 
+## Ads
+
+- Only the SuperAdmin's own ads. Google AdMob needs the lead's account and a store release.
+- All ads are off until the SuperAdmin turns them on. They show in app version 1.2.0 and newer, to people who are signed in.
+- A full screen ad shows when someone leaves a tournament, at most as often a day as set, and can be closed at once. Warnings and update dialogs come before it.
+- Every ad says "Ad" in the person's language.
+
 ## Limits agreed
 
 - Private chats are never shown to the admin. A reported message is shown alone.
 - Private flight records are counted, not shown, until AD8 is decided.
 - A SuperAdmin account cannot be warned, suspended, blocked or deleted from the panel.
+- The rules read text only. Photos, and the names of lofts and pigeons, are not checked.
 - Deleting is soft (G9): the person and their content disappear, the rows stay.

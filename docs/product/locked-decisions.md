@@ -19,7 +19,7 @@
 | G7 | Default language | ❓ device locale vs English | ❓ |
 | G8 | Global elevated role | **SuperAdmin** only (web panel). No other global roles. | ✅ |
 | G9 | Deletion policy | **Soft-delete / hide** content; never hard-delete rows referenced by other records | 🟡 |
-| G10 | Monetization | No payments/premium. **Ads requested by the lead 2026-12-30** — controlled from the admin panel, built last | 🟡 |
+| G10 | Monetization | No payments/premium. **Ads requested by the lead 2026-12-30**: own ads, controlled from the admin panel, off until turned on. AdMob is open (needs the lead's account) | 🟡 |
 | G11 | Landing screen | **Home** — a dashboard shown first after sign-in | ✅ |
 | G12 | Bottom navigation | **Home · Tournaments · ＋ (create) · Records · Profile** | ✅ |
 | G13 | Home contents | **Live now** strip · **featured tournament(s)** · **posts feed** (the posts feed lives inside Home — no separate Posts tab) | ✅ |

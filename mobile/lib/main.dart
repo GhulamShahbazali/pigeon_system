@@ -12,6 +12,8 @@ import 'features/auth/data/auth_repository.dart';
 import 'core/notifications/push_notification_service.dart';
 
 import 'core/di/injection_container.dart';
+import 'core/ads/ad_widgets.dart';
+import 'core/ads/ads_service.dart';
 import 'core/app_status/app_status_gate.dart';
 import 'core/app_status/app_status_service.dart';
 import 'features/auth/presentation/bloc/auth_state.dart';
@@ -118,7 +120,11 @@ class _WithAppStatusState extends State<_WithAppStatus> {
           before.status != now.status &&
           (now.status == AuthStatus.authenticated || now.status == AuthStatus.unauthenticated),
       listener: (_, state) => _follow(state),
-      child: AppStatusGate(status: _status, onSignOut: _signOut, child: widget.child),
+      child: AppStatusGate(
+        status: _status,
+        onSignOut: _signOut,
+        child: FullScreenAdHost(ads: sl<AdsService>(), child: widget.child),
+      ),
     );
   }
 }

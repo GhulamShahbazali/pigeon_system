@@ -1,3 +1,4 @@
+import '../ads/ads_service.dart';
 import '../localization/app_strings.dart';
 
 enum AppDialogType { maintenance, suspended, blocked, update, warning, message }
@@ -64,12 +65,16 @@ class AppInfo {
   final String? privacyUrl;
   final String? termsUrl;
 
-  const AppInfo({this.notice, this.supportWhatsApp, this.privacyUrl, this.termsUrl});
+  /// Null when nobody is signed in.
+  final AdsInfo? ads;
+
+  const AppInfo({this.notice, this.supportWhatsApp, this.privacyUrl, this.termsUrl, this.ads});
 
   factory AppInfo.fromJson(Map<String, dynamic> json) => AppInfo(
         notice: json['notice'] as String?,
         supportWhatsApp: json['support_whatsapp'] as String?,
         privacyUrl: json['privacy_url'] as String?,
         termsUrl: json['terms_url'] as String?,
+        ads: json['ads'] is Map ? AdsInfo.fromJson((json['ads'] as Map).cast<String, dynamic>()) : null,
       );
 }

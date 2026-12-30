@@ -3,6 +3,7 @@ import { AppConfig } from '@prisma/client';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { suspendedNow } from '../../shared/auth/suspension';
 import { NotFoundError } from '../../shared/errors/common-errors';
+import { AdsService } from '../ads/ads.service';
 import { AppConfigService } from './app-config.service';
 import { buildDialogs, Platform, StatusInput } from './app-status';
 
@@ -11,6 +12,7 @@ export class AppStatusService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly config: AppConfigService,
+    private readonly ads: AdsService,
   ) {}
 
   /** Before sign-in: only what concerns everybody. */
@@ -35,7 +37,7 @@ export class AppStatusService {
             .findFirst({ where: { userId, liftedAt: null }, orderBy: { createdAt: 'desc' } })
             .then((s) => ({ title: s?.title ?? null, message: s?.reason ?? null, until: user.suspendedUntil }))
         : null;
-    return this.answer(c, { ...this.common(c, platform, version), suspension, notices });
+    return { ...(await this.answer(c, { ...this.common(c, platform, version), suspension, notices })), ads: await this.ads.forApp() };
   }
 
   /** They tapped "I understand", "OK" or "Later". */

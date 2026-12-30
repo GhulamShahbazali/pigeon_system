@@ -14,7 +14,7 @@
 | `reporter_id` | UUID | No | FK `users` — **SET NULL** on reporter delete |
 | `target_type` | enum | Yes | `post` \| `tournament` \| `user` \| `message` \| `record` |
 | `target_id` | UUID | Yes | polymorphic |
-| `reason` | enum | Yes | `spam` \| `abuse` \| `inappropriate` \| `other` |
+| `reason` | enum | Yes | `spam` \| `abuse` \| `inappropriate` \| `betting` \| `cheating` \| `other` |
 | `note` | text | No | |
 | `status` | enum | Yes | `open` \| `reviewed` \| `actioned` \| `dismissed` — default `open` |
 | `created_at` | timestamp | Yes | |
@@ -58,15 +58,42 @@ Private notes about a person: `id`, `user_id` (cascade), `admin_id`, `text`, `cr
 ## Table: `app_config`
 One row (`id = 1`): newest and oldest allowed version and store link per platform, `suggest_update`, `force_update`, `update_message`, `maintenance` + message, `notice_on` + text, `support_whatsapp`, `privacy_url`, `terms_url`, `allow_posting\|chat\|tournaments\|go_live\|signups`.
 
+## Table: `safety_config`
+One row (`id = 1`): `catch_betting|abuse|illegal|results|devices|flood`, `words[]`, `first_step`, `second_step`, `third_step` (`nothing|warn|suspend_1|suspend_7|suspend_30|block`), `ask_before_block`. How often a person was found guilty is `users.strikes`.
+
+## Table: `safety_flags`
+What the rules caught by themselves. Never holds the text of a private message.
+| Column | Type | Req | Notes |
+|--------|------|-----|-------|
+| `id` | UUID | Yes | PK |
+| `kind` | enum | Yes | `betting` \| `abuse` \| `illegal` \| `word` \| `result` \| `devices` \| `flood` |
+| `target_type`, `target_id` | enum, UUID | Yes | as in `reports` |
+| `user_id` | UUID | Yes | who did it |
+| `text`, `data` | text, json | No | the caught text, and what the panel needs to explain it |
+| `count` | int | Yes | again while still open only counts up |
+| `status` | enum | Yes | as in `reports` |
+| `created_at`, `updated_at`, `settled_at` | timestamp | | |
+
+**Indexes:** `(status, created_at)`; `(target_type, target_id)`; `(user_id)`.
+
+## Table: `broadcasts`
+A message to many: `kind` (`notification|message|update`), `title`, `body`, `strict`, `audience` (json), `entity_type` + `entity_id` or `link_url` (what it opens), `send_at`, `started_at`, `sent_at`, `cancelled_at`, `recipients`, `admin_id`. **Index:** `(send_at)`.
+
+## Table: `ads_config`
+One row (`id = 1`): `enabled` (off at first), `between_posts` + `posts_gap`, `tournament_list`, `tournament_page`, `full_screen` + `full_screen_per_day`, `app_open`.
+
+## Table: `ads`
+`title`, `body`, `image_url`, `link_url`, `button_text`, `active`, `starts_at`, `ends_at`, `view_count`, `click_count`, `deleted_at` (soft).
+
 ## Table: `admin_actions`
 Audit log of every SuperAdmin write (hide/remove/block/edit/delete).
 | Column | Type | Req | Notes |
 |--------|------|-----|-------|
 | `id` | UUID | Yes | PK |
 | `admin_id` | UUID | No | FK `users` — SET NULL |
-| `action` | enum | Yes | `hide` \| `remove` \| `block` \| `unblock` \| `edit` \| `delete` \| `suspend` \| `unsuspend` \| `warn` \| `notify` \| `ask_update` \| `sign_out` \| `pin` \| `unpin` \| `show` \| `settings` |
-| `target_type` | enum | Yes | `post` \| `tournament` \| `record` \| `user` \| `report` |
-| `target_id` | UUID | Yes | |
+| `action` | enum | Yes | `hide` \| `remove` \| `block` \| `unblock` \| `edit` \| `delete` \| `suspend` \| `unsuspend` \| `warn` \| `notify` \| `ask_update` \| `sign_out` \| `pin` \| `unpin` \| `show` \| `settings` \| `add` \| `restore` \| `feature` \| `unfeature` \| `end` \| `reopen` \| `settle` \| `broadcast` |
+| `target_type` | text | Yes | `post`, `tournament`, `record`, `user`, `message`, `app`, `bots`, `safety`, `broadcast`, `ads`, `ad` … |
+| `target_id` | text | Yes | |
 | `note` | text | No | |
 | `created_at` | timestamp | Yes | |
 
@@ -74,4 +101,4 @@ Audit log of every SuperAdmin write (hide/remove/block/edit/delete).
 
 ---
 
-*Section 9: Moderation · v0.2 · 2026-12-30*
+*Section 9: Moderation · v0.3 · 2026-12-30*

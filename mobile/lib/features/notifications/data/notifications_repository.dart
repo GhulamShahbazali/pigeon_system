@@ -29,6 +29,8 @@ class NotificationModel {
   /// Written by the admin (`admin_message`), shown as it is.
   final String? ownTitle;
   final String? ownBody;
+  /// Opens instead of a screen of the app.
+  final String? linkUrl;
 
   NotificationModel({
     required this.id,
@@ -47,6 +49,7 @@ class NotificationModel {
     this.contactNo,
     this.ownTitle,
     this.ownBody,
+    this.linkUrl,
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
@@ -79,6 +82,7 @@ class NotificationModel {
       contactNo: data?['contact_no']?.toString(),
       ownTitle: data?['title']?.toString(),
       ownBody: data?['body']?.toString(),
+      linkUrl: data?['link_url']?.toString(),
     );
   }
 

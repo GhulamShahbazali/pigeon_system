@@ -56,11 +56,11 @@
 ## Phase 2: tournaments (done 2026-12-30)
 `flight_changes` table (who, old time, new time), full admin edit of any tournament including schedule before results exist, admin add/edit/delete of lofts and pigeons on any day, late and changed entries.
 
-## Phase 3: safety
+## Phase 3: safety (done 2026-12-30)
 `safety_flags` and `safety_config`, word check in four languages on posts, tournaments and messages at send time (messages: refused, never shown to the admin), strike ladder, report buttons for users, tournaments and messages, Safety page.
 
-## Phase 4: overview
+## Phase 4: overview (done 2026-12-30)
 Dashboard, Bots redesign (hourly activity), Flight records, Activity log, Notifications to many people.
 
-## Phase 5: ads
-Own ads first. Google AdMob needs the lead's account and a store release.
+## Phase 5: ads (own ads done 2026-12-30)
+Own ads in the panel and the app (1.2.0). Not built: Google AdMob needs the lead's account and a store release.

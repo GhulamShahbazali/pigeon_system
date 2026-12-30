@@ -7,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
+import '../utils/contact_launcher.dart';
 import 'notification_route.dart';
 import '../network/api_client.dart';
 import '../local_storage/secure_storage_service.dart';
@@ -142,6 +143,11 @@ class PushNotificationService {
         if (senderId.isNotEmpty) q.add('otherUserId=$senderId');
         final qs = q.isEmpty ? '' : '?${q.join('&')}';
         appRouter.push('/messages/chat/${Uri.encodeComponent(name)}$qs');
+        return;
+      }
+      final link = type == 'admin_message' ? data['link_url']?.toString() ?? '' : '';
+      if (link.startsWith('https://')) {
+        openLink(link);
         return;
       }
       // A message about their own account has no screen of its own.

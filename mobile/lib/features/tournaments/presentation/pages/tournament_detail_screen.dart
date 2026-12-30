@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/ad_widgets.dart';
+import '../../../../core/ads/ads_service.dart';
 import '../../../../core/widgets/options_sheet.dart';
 import '../../../../core/widgets/report.dart';
 import '../../../../core/di/injection_container.dart';
@@ -59,6 +61,11 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
   final TournamentsRepository _repository = sl<TournamentsRepository>();
   final SocketService _socket = sl<SocketService>();
   bool _realtimeReady = false;
+  final _ads = sl<AdsService>();
+
+  /// Which ad this visit shows at the bottom.
+  static int _visits = 0;
+  final int _visit = _visits++;
 
   @override
   void initState() {
@@ -73,6 +80,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
     WidgetsBinding.instance.removeObserver(this);
     _socket.off('tournament.update');
     _socket.unsubscribeTournament(widget.tournamentId);
+    _ads.leftTournament();
     super.dispose();
   }
 
@@ -830,6 +838,15 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
               if (_activeSegment == 0) _buildStandingsTab(t),
               if (_activeSegment == 1) _buildParticipantsTab(isOrganizer),
               if (_activeSegment == 2) _buildRulesTab(t),
+
+              ListenableBuilder(
+                listenable: _ads,
+                builder: (context, _) {
+                  final ad = _ads.info.tournamentPage ? _ads.pick(_visit) : null;
+                  if (ad == null) return const SizedBox.shrink();
+                  return Padding(padding: const EdgeInsets.only(top: 16), child: AdBanner(ads: _ads, ad: ad));
+                },
+              ),
 
               const SizedBox(height: 40),
             ],

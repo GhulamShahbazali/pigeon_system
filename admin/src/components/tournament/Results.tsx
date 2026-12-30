@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import { fmtCalendar, fmtFlew, fmtTimeIn } from '@/lib/format';
 import { lateText, Tournaments, type Landing, type Loft, type Tournament } from '@/lib/tournaments';
 import { Avatar, Chips } from '../ui';
@@ -75,10 +75,44 @@ export default function Results(p: Props) {
   );
 }
 
-/** One row for a loft, one column for a day. */
+/** One row for a loft, one column for a day; opening a loft lists the pigeons of all its days. */
 function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (dayId: string, loftId: string) => void }) {
+  const lofts = ranked(t.participants, (l) => total(l).seconds);
+  const flown = lofts.filter((l) => l.days.length > 0);
+  const [open, setOpen] = useState<string[]>(() => flown.slice(0, 1).map((l) => l.id));
+  const [landings, setLandings] = useState<{ of: Tournament; days: Record<string, Landing[]> }>({ of: t, days: {} });
+  const [failed, setFailed] = useState(false);
+  // What was read before the tournament changed is old.
+  const read = landings.of === t ? landings.days : {};
+  const wanted = [...new Set(flown.filter((l) => open.includes(l.id)).flatMap((l) => l.days.map((d) => d.day_id)))].filter((id) => !read[id]).join();
+  useEffect(() => {
+    if (!wanted) return;
+    let here = true;
+    const ids = wanted.split(',');
+    Promise.all(ids.map((id) => Tournaments.day(t.id, id)))
+      .then((lists) => {
+        if (!here) return;
+        const got = Object.fromEntries(ids.map((id, i) => [id, lists[i]]));
+        setFailed(false);
+        setLandings((was) => ({ of: t, days: { ...(was.of === t ? was.days : {}), ...got } }));
+      })
+      .catch(() => here && setFailed(true));
+    return () => {
+      here = false;
+    };
+  }, [t, wanted]);
+  const allOpen = flown.every((l) => open.includes(l.id));
+  const columns = t.days.length + (t.is_deleted ? 2 : 3);
+
   return (
     <>
+      {flown.length > 1 && (
+        <div className="openall">
+          <button type="button" className="btn ghost sm" onClick={() => setOpen(allOpen ? [] : flown.map((l) => l.id))}>
+            {allOpen ? 'Close all' : "Show everyone's pigeons"}
+          </button>
+        </div>
+      )}
       <div className="scorebox">
         <table className="score">
           <thead>
@@ -92,15 +126,25 @@ function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (d
             </tr>
           </thead>
           <tbody>
-            {ranked(t.participants, (l) => total(l).seconds).map((l, i) => {
+            {lofts.map((l, i) => {
               const sum = total(l);
+              const isOpen = open.includes(l.id) && l.days.length > 0;
               return (
-              <tr key={l.id}>
+              <Fragment key={l.id}>
+              <tr className={isOpen ? 'open' : ''}>
                 <th scope="row">
                   <div className="score-loft">
                     <span className="num">{i + 1}</span>
                     <Avatar name={l.name} url={l.photo_url} size={36} />
-                    <div><b>{l.name}</b><small>{place(l)}</small></div>
+                    <div>
+                      <b>{l.name}</b>
+                      <small>{place(l)}</small>
+                      {l.days.length > 0 && (
+                        <button type="button" className="linkbtn" aria-expanded={isOpen} onClick={() => setOpen(isOpen ? open.filter((x) => x !== l.id) : [...open, l.id])}>
+                          {isOpen ? 'Close' : 'Show pigeons'}
+                        </button>
+                      )}
+                    </div>
                   </div>
                 </th>
                 <td className="total">{sum.landed ? <><b className="num">{fmtFlew(sum.seconds)}</b><small>{pigeons(sum.landed)}</small></> : <small>No pigeon</small>}</td>
@@ -109,7 +153,7 @@ function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (d
                   if (!r) return <td key={d.id}><small>{d.state === 'coming' ? 'Not started' : d.state === 'today' ? 'None yet' : 'No pigeon'}</small></td>;
                   return (
                     <td key={d.id}>
-                      <button type="button" className={r.to_check ? 'amber' : ''} onClick={() => onCell(d.id, l.id)} aria-label={`${l.name}, day ${d.day_number}: ${fmtFlew(r.total_seconds)}, ${pigeons(r.landed)}. Show them`}>
+                      <button type="button" className={r.to_check ? 'amber' : ''} onClick={() => onCell(d.id, l.id)} aria-label={`${l.name}, day ${d.day_number}: ${fmtFlew(r.total_seconds)}, ${pigeons(r.landed)}. Change them`}>
                         <b className="num">{fmtFlew(r.total_seconds)}</b>
                         <small>{pigeons(r.landed)}</small>
                         {r.to_check > 0 && <small>{r.to_check} to check</small>}
@@ -124,13 +168,58 @@ function AllDays({ t, busy, onCell, onLoft, onRemoveLoft }: Props & { onCell: (d
                   </td>
                 )}
               </tr>
+              {isOpen && (
+                <tr className="daysrow">
+                  <td colSpan={columns}>
+                    <div className="daycards">
+                      {t.days.filter((d) => d.state !== 'coming').map((d) => (
+                        <DayCard key={d.id} t={t} day={d} loft={l} failed={failed} landings={read[d.id]} onEdit={() => onCell(d.id, l.id)} />
+                      ))}
+                    </div>
+                  </td>
+                </tr>
+              )}
+              </Fragment>
               );
             })}
           </tbody>
         </table>
       </div>
-      {t.has_results && <p className="tip">Click a day's time to see its pigeons.<span> Swipe the table sideways for the other days.</span></p>}
+      {t.has_results && <p className="tip">Click a day's time to change or add a pigeon.<span> Swipe the table sideways for the other days.</span></p>}
     </>
+  );
+}
+
+/** The pigeons of one loft on one day, first home first. */
+function DayCard({ t, day, loft, landings, failed, onEdit }: { t: Tournament; day: Day; loft: Loft; landings?: Landing[]; failed: boolean; onEdit: () => void }) {
+  const r = loft.days.find((d) => d.day_id === day.id);
+  const own = landings?.filter((x) => x.participant_id === loft.id).sort((a, b) => a.landing_time.localeCompare(b.landing_time));
+  return (
+    <div className="daycard">
+      <div className="daycard-top">
+        <b>Day {day.day_number}<small>{day.state === 'today' ? 'Today' : fmtCalendar(day.date)}</small></b>
+        {r && <b className="num">{fmtFlew(r.total_seconds)}<small>{r.landed} of {t.pigeon_count} home</small></b>}
+      </div>
+      {!r && <p>{day.state === 'today' ? 'No pigeon home yet.' : 'No pigeon came home.'}</p>}
+      {r && !own && <p>{failed ? 'The pigeons did not load. Close and open again.' : 'Loading…'}</p>}
+      {!!own?.length && (
+        <>
+          <div className="bird head"><span>Pigeon</span><span>Came home</span><span>Flew for</span></div>
+          {own.map((x) => (
+            <div key={x.id} className={`bird ${x.minutes_late > 0 || x.changed_from ? 'amber' : ''}`}>
+              <div>
+                <b>{x.pigeon_name}</b>
+                {x.changed_from && <small>Was {fmtTimeIn(x.changed_from, t.timezone)}</small>}
+                {x.minutes_late > 0 && <small>Entered {lateText(x.minutes_late)} late</small>}
+              </div>
+              <span className="num">{fmtTimeIn(x.landing_time, t.timezone)}</span>
+              <span className="num">{fmtFlew(x.duration_seconds)}</span>
+            </div>
+          ))}
+        </>
+      )}
+      {r && !t.is_deleted && <button type="button" className="linkbtn" onClick={onEdit}>Change or add a pigeon</button>}
+    </div>
   );
 }
 

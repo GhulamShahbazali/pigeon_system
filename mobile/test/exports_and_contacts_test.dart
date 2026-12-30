@@ -1,4 +1,5 @@
 import 'package:excel/excel.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:pigeon_system/core/notifications/notification_route.dart';
 import 'package:pigeon_system/core/utils/contact_launcher.dart';
@@ -18,6 +19,24 @@ void main() {
     expect(internationalDigits('+92 300-1234567'), '923001234567');
     expect(internationalDigits('0092 300 1234567'), '923001234567');
     expect(internationalDigits('+971 50 123 4567'), '971501234567');
+  });
+
+  test('WhatsApp opens in its app, and on the web only without the app', () async {
+    final messenger = TestWidgetsFlutterBinding.ensureInitialized().defaultBinaryMessenger;
+    const channel = MethodChannel('plugins.flutter.io/url_launcher');
+    addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    var installed = true;
+    final opened = <String>[];
+    messenger.setMockMethodCallHandler(channel, (call) async {
+      final url = (call.arguments as Map)['url'] as String;
+      if (url.startsWith('whatsapp:') && !installed) throw PlatformException(code: 'ACTIVITY_NOT_FOUND');
+      opened.add(url);
+      return true;
+    });
+    expect(await openWhatsApp('0300 5550102'), isTrue);
+    installed = false;
+    expect(await openWhatsApp('0300 5550102'), isTrue);
+    expect(opened, ['whatsapp://send?phone=923005550102', 'https://wa.me/923005550102']);
   });
 
   test('a landing before the release belongs to the next morning', () {

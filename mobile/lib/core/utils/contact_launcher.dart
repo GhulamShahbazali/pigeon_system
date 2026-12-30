@@ -11,9 +11,12 @@ String internationalDigits(String phone) {
   return digits;
 }
 
-/// Opens a WhatsApp chat with [phone]. False when nothing could open it.
-Future<bool> openWhatsApp(String phone) =>
-    _open(Uri.https('wa.me', '/${internationalDigits(phone)}'));
+/// Opens the chat with [phone] right in the WhatsApp app. Without the app, its
+/// web page opens. False when nothing could open it.
+Future<bool> openWhatsApp(String phone) async {
+  final number = internationalDigits(phone);
+  return await _open(Uri.parse('whatsapp://send?phone=$number')) || await _open(Uri.https('wa.me', '/$number'));
+}
 
 /// Opens the dialer with [phone] filled in. False when nothing could open it.
 Future<bool> openDialer(String phone) =>

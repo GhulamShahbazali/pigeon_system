@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { useParams } from 'next/navigation';
 import UserActionDialog, { type UserAction } from '@/components/UserActionDialog';
+import History from '@/components/tournament/History';
 import { EditTournament, LandingDialog, LoftDialog } from '@/components/tournament/dialogs';
 import { Avatar, Chips, Cover, Kind } from '@/components/ui';
 import { fmtCalendar, fmtClock, fmtCount, fmtDate, fmtDateTime, fmtFlew, fmtTimeIn } from '@/lib/format';
@@ -15,23 +16,6 @@ type Open =
   | { what: 'loft'; loft?: Loft }
   | { what: 'landing'; loft: Loft; landing?: Landing }
   | { what: 'organizer'; action: UserAction };
-
-const SAY: Record<string, string> = {
-  created: 'Tournament created',
-  joined: 'Loft joined',
-  landed: 'Landing written',
-  landing_changed: 'Organizer changed a landing',
-  landing_deleted: 'Organizer deleted a landing',
-  admin_edit: 'Admin edited',
-  admin_add: 'Admin added',
-  admin_remove: 'Admin removed',
-  admin_delete: 'Admin deleted',
-  admin_restore: 'Admin put back',
-  admin_feature: 'Featured by admin',
-  admin_unfeature: 'Not featured any more',
-  admin_end: 'Ended by admin',
-  admin_reopen: 'Opened again by admin',
-};
 
 const lateText = (minutes: number) => (minutes >= 60 ? fmtFlew(minutes * 60) : `${minutes} minutes`);
 
@@ -203,19 +187,17 @@ export default function TournamentPage() {
                 </span>
               </div>
             ))}
-            {t.changes.length + t.late.length === 0 && <p className="empty">Nothing was changed later or written late.</p>}
-          </div>
-          <div className="panel">
-            <h2>Everything that happened</h2>
-            <div className="scrollbox">
-              {t.history.map((h, i) => (
-                <div key={i} className={`event ${/changed|deleted/.test(h.type) ? 'amber' : ''}`}>
-                  <b>{SAY[h.type] ?? h.type}</b>
-                  <span>{h.text ? `${h.text}. ` : ''}{fmtDateTime(h.at)}</span>
+            {t.changes.length + t.late.length === 0 && (
+              <div className="allgood">
+                <span aria-hidden>✓</span>
+                <div>
+                  <b>All good</b>
+                  <p>The organizer changed no landing and wrote none late.</p>
                 </div>
-              ))}
-            </div>
+              </div>
+            )}
           </div>
+          <History t={t} />
         </div>
       </div>
 

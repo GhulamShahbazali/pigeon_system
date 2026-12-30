@@ -103,7 +103,22 @@ export interface Tournament {
     minutes_late: number;
   }[];
   changes: LandingChange[];
-  history: { type: string; at: string; text: string | null }[];
+  history: HistoryEntry[];
+}
+
+export interface HistoryEntry {
+  type: string;
+  at: string;
+  text: string | null;
+  /** Type `home`: what one loft's pigeons did on one day, first home first. */
+  loft_day: {
+    name: string;
+    photo_url: string | null;
+    is_removed: boolean;
+    day_number: number | null;
+    total_seconds: number;
+    pigeons: { name: string; landing_time: string; duration_seconds: number }[];
+  } | null;
 }
 
 export interface Landing {

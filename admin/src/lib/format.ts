@@ -12,11 +12,11 @@ export const fmtTime = (iso: string | null | undefined) =>
 export const fmtDateTime = (iso: string | null | undefined) =>
   valid(iso) ? `${fmtDate(iso)}, ${fmtTime(iso)}` : 'Never';
 
-/** "Today", "Yesterday" or the date. */
-export function fmtDay(iso: string): string {
-  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
-  const ago = Math.round((day(new Date()) - day(new Date(iso))) / 864e5);
-  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : fmtDate(iso);
+/** "Today", "Yesterday" or the date, on this computer's calendar or that of [timeZone]. */
+export function fmtDay(iso: string, timeZone?: string): string {
+  const day = (d: Date) => d.toLocaleDateString('en-CA', { timeZone });
+  const ago = Math.round((Date.parse(day(new Date())) - Date.parse(day(new Date(iso)))) / 864e5);
+  return ago === 0 ? 'Today' : ago === 1 ? 'Yesterday' : fmtCalendar(day(new Date(iso)), true);
 }
 
 /** "just now", "5 minutes ago", "3 hours ago", then the date. */

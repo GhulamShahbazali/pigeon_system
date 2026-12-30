@@ -222,19 +222,46 @@ export class AdminTournamentsService {
       return late.filter((x) => here(x.f)).length + suspicious.filter(here).length;
     };
 
+    // One entry for a loft's whole day, not one for every pigeon.
+    const flownDays = new Map<string, typeof flights>();
+    for (const f of flights) {
+      const key = `${f.participantId}|${f.dayId}`;
+      flownDays.set(key, [...(flownDays.get(key) ?? []), f]);
+    }
+    const loftOf = new Map(t.participants.map((p) => [p.id, p]));
+    const plain = (type: string, at: Date, text: string | null) => ({ type, at, text, loft_day: null });
     const history = [
-      { type: 'created', at: t.createdAt, text: null as string | null },
-      ...t.participants.map((p) => ({ type: 'joined', at: p.createdAt, text: p.name })),
-      ...flights
-        .filter((f) => !addedByAdmin.has(f.id))
-        .slice(0, HISTORY)
-        .map((f) => ({ type: 'landed', at: f.createdAt, text: `${f.pigeonName}, ${lofts.get(f.participantId) ?? 'a removed loft'}` })),
-      ...suspicious.map((c) => ({
-        type: c.action === 'delete' ? 'landing_deleted' : 'landing_changed',
-        at: c.createdAt,
-        text: `${c.pigeonName}, ${lofts.get(c.participantId) ?? 'a removed loft'}`,
-      })),
-      ...actions.map((a) => ({ type: `admin_${a.action}`, at: a.createdAt, text: a.note })),
+      plain('created', t.createdAt, null),
+      ...t.participants.map((p) => plain('joined', p.createdAt, p.name)),
+      ...[...flownDays.values()].map((own) => {
+        const pigeons = [...own].sort((x, y) => x.landingTime.getTime() - y.landingTime.getTime());
+        const loft = loftOf.get(own[0].participantId);
+        return {
+          type: 'home',
+          at: pigeons[pigeons.length - 1].landingTime,
+          text: null,
+          loft_day: {
+            name: loft?.name ?? 'A removed loft',
+            photo_url: loft?.photoUrl ?? null,
+            is_removed: !loft || !!loft.deletedAt,
+            day_number: days.get(own[0].dayId) ?? null,
+            total_seconds: own.reduce((sum, f) => sum + f.durationSeconds, 0),
+            pigeons: pigeons.map((f) => ({
+              name: f.pigeonName,
+              landing_time: f.landingTime.toISOString(),
+              duration_seconds: f.durationSeconds,
+            })),
+          },
+        };
+      }),
+      ...suspicious.map((c) =>
+        plain(
+          c.action === 'delete' ? 'landing_deleted' : 'landing_changed',
+          c.createdAt,
+          `${c.pigeonName}, ${lofts.get(c.participantId) ?? 'a removed loft'}`,
+        ),
+      ),
+      ...actions.map((a) => plain(`admin_${a.action}`, a.createdAt, a.note)),
     ]
       .sort((a, b) => b.at.getTime() - a.at.getTime())
       .slice(0, HISTORY)

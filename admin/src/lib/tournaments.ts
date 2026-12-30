@@ -1,6 +1,7 @@
 'use client';
 
 import { api } from './api';
+import { fmtFlew } from './format';
 
 export type TournamentFilter = 'all' | 'people' | 'bots' | 'running' | 'coming' | 'finished' | 'deleted';
 export type TournamentAction = 'end' | 'reopen' | 'feature' | 'unfeature' | 'hide' | 'show' | 'delete' | 'restore';
@@ -175,6 +176,8 @@ export const Tournaments = {
   create: (b: TournamentForm) =>
     api.post<{ id: string }>('/tournaments', Object.fromEntries(Object.entries(b).filter(([, v]) => v !== null))),
 };
+
+export const lateText = (minutes: number) => (minutes >= 60 ? fmtFlew(minutes * 60) : `${minutes} ${minutes === 1 ? 'minute' : 'minutes'}`);
 
 export const PHASE: Record<Phase, { label: string; tone: string }> = {
   upcoming: { label: 'Coming', tone: 'amber' },

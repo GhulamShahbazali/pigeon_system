@@ -145,7 +145,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onPostTap: (post) => _open('/posts/detail', extra: post),
         onRecordTap: (r) async {
           await Navigator.of(context).push(MaterialPageRoute(
-            builder: (_) => LiveRecordScreen(recordId: r.id, isOwner: true, loftName: 'My Record'),
+            builder: (_) => LiveRecordScreen(recordId: r.id, isOwner: true, loftName: s.myRecord),
           ));
           if (mounted) _loadProfile(silent: true);
         },

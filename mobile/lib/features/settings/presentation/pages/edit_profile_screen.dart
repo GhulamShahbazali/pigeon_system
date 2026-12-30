@@ -7,6 +7,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/image_picker_helper.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../data/user_repository.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class EditProfileScreen extends StatefulWidget {
   const EditProfileScreen({super.key});
@@ -68,7 +69,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       } else {
         setState(() => _isSaving = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text((uploadRes as dynamic).message ?? 'Photo upload failed')),
+          SnackBar(content: Text((uploadRes as dynamic).message ?? AppStrings.current.photoUploadFailed)),
         );
         return;
       }
@@ -91,7 +92,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
       );
       Navigator.of(context).pop(true);
     } else {
-      final err = (result as dynamic).message ?? 'Failed to update profile';
+      final err = (result as dynamic).message ?? AppStrings.current.profileUpdateFailed;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text(err)),
       );
@@ -183,7 +184,10 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                               ? Image.network(
                                   AppEnv.resolveMediaUrl(_existingPhotoUrl)!,
                                   fit: BoxFit.cover,
-                                  errorBuilder: (_, __, ___) => _avatarInitial(),
+                                  errorBuilder: (_, e, __) {
+                                    AppLogger.image(_existingPhotoUrl!, e);
+                                    return _avatarInitial();
+                                  },
                                 )
                               : _avatarInitial(),
                     ),

@@ -6,6 +6,7 @@ import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
+import '../../../../core/logging/app_logger.dart';
 
 /// A feed post, styled as a sibling of [TournamentCard]: cover with the text
 /// over it, then a details row and a stats row.
@@ -87,7 +88,10 @@ class PostCard extends StatelessWidget {
         fit: StackFit.expand,
         children: [
           if (hasImage)
-            Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => watermark)
+            Image.network(url, fit: BoxFit.cover, errorBuilder: (_, e, __) {
+              AppLogger.image(url, e);
+              return watermark;
+            })
           else
             watermark,
           if (hasImage)

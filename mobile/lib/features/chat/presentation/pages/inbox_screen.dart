@@ -207,7 +207,9 @@ class _InboxScreenState extends State<InboxScreen> {
                   const SizedBox(height: 3),
                   Text(
                     c.lastMessagePreview?.isNotEmpty == true ? c.lastMessagePreview! : s.tapToOpenChat,
-                    style: AppTextStyles.caption.copyWith(color: AppColors.mut),
+                    style: c.isUnread
+                        ? AppTextStyles.captionBold.copyWith(color: AppColors.ink)
+                        : AppTextStyles.caption.copyWith(color: AppColors.mut),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                   ),
@@ -215,7 +217,16 @@ class _InboxScreenState extends State<InboxScreen> {
               ),
             ),
             if (c.timeLabel.isNotEmpty)
-              Text(c.timeLabel, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut, fontSize: 11)),
+              Text(c.timeLabel,
+                  style: AppTextStyles.captionBold
+                      .copyWith(color: c.isUnread ? AppColors.brand : AppColors.mut, fontSize: 11)),
+            if (c.isUnread)
+              Container(
+                width: 9,
+                height: 9,
+                margin: const EdgeInsetsDirectional.only(start: 8),
+                decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
+              ),
           ],
         ),
       ),

@@ -13,8 +13,6 @@ export interface BotTournament {
   flyTime: string;          // "HH:MM" 24h
   endTime: string;          // "HH:MM" 24h — results cut-off
   numDays: number;
-  organizerContact: string;
-  participantNames: string[];
 }
 
 export interface BotRecord {
@@ -29,6 +27,8 @@ export interface IContentProvider {
   pickPost(): BotPost;
   pickTournament(): BotTournament;
   pickRecord(): BotRecord;
+  /** First and last names common where `text` mentions a city (for participants). */
+  namePool(text: string): { first: string[]; last: string[] };
   /** N believable pigeon names (for tournament flights). */
   pigeonNames(n: number): string[];
   /** The pools, for the admin Content tab (read-only view). */

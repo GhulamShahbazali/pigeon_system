@@ -3,30 +3,31 @@ import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../data/record_exporter.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
+/// Exports one participant's record ([participant]) or a tournament's standings
+/// ([standings]); exactly one of them is given.
 class TournamentShareDialog extends StatelessWidget {
   final String title;
   final String subtitle;
-  final String? shareUrl;
-  final bool isParticipant;
-  final ParticipantExportData? exportData;
+  final ParticipantExportData? participant;
+  final StandingsExportData? standings;
 
   const TournamentShareDialog({
     super.key,
     required this.title,
     required this.subtitle,
-    this.shareUrl,
-    this.isParticipant = false,
-    this.exportData,
-  });
+    this.participant,
+    this.standings,
+  }) : assert((participant == null) != (standings == null));
 
   static Future<void> show(
     BuildContext context, {
     required String title,
     required String subtitle,
-    String? shareUrl,
-    bool isParticipant = false,
-    ParticipantExportData? exportData,
+    ParticipantExportData? participant,
+    StandingsExportData? standings,
   }) {
     return showModalBottomSheet(
       context: context,
@@ -35,20 +36,21 @@ class TournamentShareDialog extends StatelessWidget {
       builder: (ctx) => TournamentShareDialog(
         title: title,
         subtitle: subtitle,
-        shareUrl: shareUrl,
-        isParticipant: isParticipant,
-        exportData: exportData,
+        participant: participant,
+        standings: standings,
       ),
     );
   }
 
-  Future<void> _export(BuildContext context, Future<void> Function(ParticipantExportData) fn) async {
-    final data = exportData;
+  Future<void> _export<T>(BuildContext context, T data, Future<void> Function(T) export) async {
+    final messenger = ScaffoldMessenger.of(context);
     Navigator.of(context).pop();
-    if (data == null) return;
     try {
-      await fn(data);
-    } catch (_) {/* share cancelled / failed — ignore */}
+      await export(data);
+    } catch (e, stack) {
+      AppLogger.error('EXPORT', 'could not create the file', e, stack);
+      messenger.showSnackBar(SnackBar(content: Text(AppStrings.current.fileNotCreated)));
+    }
   }
 
   @override
@@ -80,105 +82,75 @@ class TournamentShareDialog extends StatelessWidget {
           const SizedBox(height: 4),
           Text(subtitle, textAlign: TextAlign.center, style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
           const SizedBox(height: 16),
-          if (shareUrl != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-              decoration: BoxDecoration(
-                color: AppColors.soft,
-                border: Border.all(color: AppColors.line),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Row(
-                children: [
-                  const Icon(Icons.link_rounded, color: AppColors.brand, size: 20),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Text(
-                      shareUrl!,
-                      style: AppTextStyles.bodyBold.copyWith(color: AppColors.ink2),
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                  InkWell(
-                    onTap: () async {
-                      await RecordExporter.copyLink(shareUrl!);
-                      if (context.mounted) {
-                        ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Link copied'), behavior: SnackBarBehavior.floating),
-                        );
-                      }
-                    },
-                    child: Text('Copy', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(height: 10),
-          ],
-          if (isParticipant) ...[
-            _ShareOptionTile(
-              icon: Icons.table_chart_rounded,
-              iconBg: AppColors.greenExcel,
-              title: 'Excel spreadsheet',
-              badge: '.xlsx',
-              onTap: () => _export(context, RecordExporter.shareExcel),
-            ),
-            const SizedBox(height: 10),
-            _ShareOptionTile(
-              icon: Icons.picture_as_pdf_rounded,
-              iconBg: AppColors.danger,
-              title: 'PDF report',
-              badge: '.pdf',
-              onTap: () => _export(context, RecordExporter.sharePdf),
-            ),
-            const SizedBox(height: 10),
-            _ShareOptionTile(
-              icon: Icons.description_rounded,
-              iconBg: AppColors.brand,
-              title: 'Text summary',
-              badge: 'copy / send',
-              onTap: () => _export(context, RecordExporter.shareText),
-            ),
-            const SizedBox(height: 10),
-            _ShareOptionTile(
-              icon: Icons.image_rounded,
-              iconBg: AppColors.purpleImage,
-              title: 'Image card',
-              badge: '.png',
-              onTap: () => _export(context, RecordExporter.shareImage),
-            ),
-          ] else ...[
-            _ShareOptionTile(
-              icon: Icons.share_rounded,
-              iconBg: AppColors.brand,
-              title: 'Share link',
-              badge: 'WhatsApp · anywhere',
-              onTap: () {
-                Navigator.of(context).pop();
-                if (shareUrl != null) RecordExporter.shareLink(shareUrl!, subject: title);
-              },
-            ),
-            const SizedBox(height: 10),
-            _ShareOptionTile(
-              icon: Icons.table_chart_rounded,
-              iconBg: AppColors.greenExcel,
-              title: 'Export standings',
-              badge: '.xlsx',
-              onTap: () => Navigator.of(context).pop(),
-            ),
-            const SizedBox(height: 10),
-            _ShareOptionTile(
-              icon: Icons.picture_as_pdf_rounded,
-              iconBg: AppColors.danger,
-              title: 'PDF report',
-              badge: '.pdf',
-              onTap: () => Navigator.of(context).pop(),
-            ),
-          ],
+          ..._options(context),
           ],
         ),
       ),
     );
+  }
+
+  List<Widget> _options(BuildContext context) {
+    final s = AppStrings.of(context);
+    final participant = this.participant;
+    final standings = this.standings;
+    final tiles = [
+      if (standings != null) ...[
+        _ShareOptionTile(
+          icon: Icons.share_rounded,
+          iconBg: AppColors.brand,
+          title: s.shareStandings,
+          badge: s.whatsAppAnywhere,
+          onTap: () => _export(context, standings, RecordExporter.shareStandingsText),
+        ),
+        _ShareOptionTile(
+          icon: Icons.table_chart_rounded,
+          iconBg: AppColors.greenExcel,
+          title: s.exportStandings,
+          badge: '.xlsx',
+          onTap: () => _export(context, standings, RecordExporter.shareStandingsExcel),
+        ),
+        _ShareOptionTile(
+          icon: Icons.picture_as_pdf_rounded,
+          iconBg: AppColors.danger,
+          title: s.pdfReport,
+          badge: '.pdf',
+          onTap: () => _export(context, standings, RecordExporter.shareStandingsPdf),
+        ),
+      ],
+      if (participant != null) ...[
+        _ShareOptionTile(
+          icon: Icons.table_chart_rounded,
+          iconBg: AppColors.greenExcel,
+          title: s.excelSheet,
+          badge: '.xlsx',
+          onTap: () => _export(context, participant, RecordExporter.shareExcel),
+        ),
+        _ShareOptionTile(
+          icon: Icons.picture_as_pdf_rounded,
+          iconBg: AppColors.danger,
+          title: s.pdfReport,
+          badge: '.pdf',
+          onTap: () => _export(context, participant, RecordExporter.sharePdf),
+        ),
+        _ShareOptionTile(
+          icon: Icons.description_rounded,
+          iconBg: AppColors.brand,
+          title: s.textSummary,
+          badge: s.copyOrSend,
+          onTap: () => _export(context, participant, RecordExporter.shareText),
+        ),
+        _ShareOptionTile(
+          icon: Icons.image_rounded,
+          iconBg: AppColors.purpleImage,
+          title: s.imageCard,
+          badge: '.png',
+          onTap: () => _export(context, participant, RecordExporter.shareImage),
+        ),
+      ],
+    ];
+    return [
+      for (final (i, tile) in tiles.indexed) ...[if (i > 0) const SizedBox(height: 10), tile],
+    ];
   }
 }
 

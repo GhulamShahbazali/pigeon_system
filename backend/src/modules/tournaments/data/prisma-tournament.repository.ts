@@ -6,8 +6,10 @@ import {
   CreateTournamentInput,
   ITournamentRepository,
   RecordFlightInput,
+  RecordFlightsInput,
   TournamentSummary,
   UpdateFlightInput,
+  UpdateParticipantInput,
   UpdateTournamentInput,
 } from '../domain/tournament.repository';
 import {
@@ -106,6 +108,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     const data: Record<string, unknown> = {};
     if (input.title !== undefined) data.title = input.title;
     if (input.rules !== undefined) data.rules = input.rules ?? null;
+    if (input.coverUrl !== undefined) data.coverUrl = input.coverUrl;
     if (input.pigeonCount !== undefined) data.pigeonCount = input.pigeonCount;
     if (input.endTime !== undefined) data.endTime = input.endTime;
     if (input.organizerContact !== undefined) data.organizerContact = input.organizerContact ?? null;
@@ -151,11 +154,45 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     await this.prisma.tournament.update({ where: { id }, data });
   }
 
-  async findSummary(id: string): Promise<TournamentSummary | null> {
-    return this.prisma.tournament.findFirst({
-      where: { id, deletedAt: null },
-      select: { id: true, organizerId: true, pigeonCount: true, status: true, startDate: true },
+  async softDelete(id: string): Promise<void> {
+    await this.prisma.tournament.update({ where: { id }, data: { deletedAt: new Date() } });
+  }
+
+  async updateParticipant(
+    tournamentId: string,
+    participantId: string,
+    input: UpdateParticipantInput,
+  ): Promise<boolean> {
+    const updated = await this.prisma.tournamentParticipant.updateMany({
+      where: { id: participantId, tournamentId, deletedAt: null },
+      data: input,
     });
+    return updated.count > 0;
+  }
+
+  async removeParticipant(tournamentId: string, participantId: string): Promise<boolean> {
+    const removed = await this.prisma.tournamentParticipant.updateMany({
+      where: { id: participantId, tournamentId, deletedAt: null },
+      data: { deletedAt: new Date() },
+    });
+    return removed.count > 0;
+  }
+
+  async findSummary(id: string): Promise<TournamentSummary | null> {
+    const t = await this.prisma.tournament.findFirst({
+      where: { id, deletedAt: null },
+      select: {
+        id: true,
+        organizerId: true,
+        pigeonCount: true,
+        status: true,
+        startDate: true,
+        organizer: { select: { timezone: true } },
+      },
+    });
+    if (!t) return null;
+    const { organizer, ...summary } = t;
+    return { ...summary, timezone: organizer?.timezone ?? 'Asia/Karachi' };
   }
 
   async findDetail(id: string, viewerId: string): Promise<any | null> {
@@ -201,6 +238,7 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     const todayStartUtc = new Date(`${todayStr}T00:00:00Z`);
 
     const where: any = { deletedAt: null };
+    if (tab !== 'mine') where.organizer = { contentHidden: false };
     if (tab === 'mine') {
       where.organizerId = userId;
     } else if (tab === 'following') {
@@ -271,7 +309,11 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     const viewer = await this.prisma.user.findUnique({ where: { id: viewerId }, select: { timezone: true } });
     const todayStr = getTodayInTimezone(viewer?.timezone ?? 'Asia/Karachi');
     const rows = await this.prisma.tournament.findMany({
-      where: { organizerId, deletedAt: null },
+      where: {
+        organizerId,
+        deletedAt: null,
+        ...(organizerId === viewerId ? {} : { organizer: { contentHidden: false } }),
+      },
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: {
@@ -350,6 +392,38 @@ export class PrismaTournamentRepository implements ITournamentRepository {
 
         await this.recompute(tx, input.tournamentId, input.participantId, input.dayId);
         return flight;
+      },
+      { timeout: 20000, maxWait: 15000 },
+    );
+  }
+
+  async recordFlights(input: RecordFlightsInput): Promise<void> {
+    const { tournamentId, participantId, dayId, landings } = input;
+    await this.prisma.$transaction(
+      async (tx) => {
+        const day = await tx.tournamentDay.findUnique({
+          where: { id: dayId },
+          select: { releaseAt: true, tournamentId: true, tournament: { select: { pigeonCount: true } } },
+        });
+        if (!day || day.tournamentId !== tournamentId) throw new NotFoundError('day');
+
+        const count = await tx.pigeonFlight.count({ where: { participantId, dayId } });
+        if (count + landings.length > day.tournament.pigeonCount) {
+          throw new PigeonCapExceededError(day.tournament.pigeonCount);
+        }
+        if (landings.some((l) => l.landingTime <= day.releaseAt)) throw new FlightBeforeReleaseError();
+
+        await tx.pigeonFlight.createMany({
+          data: landings.map((l) => ({
+            tournamentId,
+            participantId,
+            dayId,
+            pigeonName: l.pigeonName,
+            landingTime: l.landingTime,
+            durationSeconds: Math.floor((l.landingTime.getTime() - day.releaseAt.getTime()) / 1000),
+          })),
+        });
+        await this.recompute(tx, tournamentId, participantId, dayId);
       },
       { timeout: 20000, maxWait: 15000 },
     );
@@ -515,11 +589,30 @@ export class PrismaTournamentRepository implements ITournamentRepository {
     });
   }
 
-  standings(tournamentId: string): Promise<any[]> {
-    return this.prisma.tournamentParticipant.findMany({
-      where: { tournamentId, deletedAt: null },
-      orderBy: [{ overallAvgSeconds: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
-    });
+  /** Overall order, each participant with their result on every day they landed. */
+  async standings(tournamentId: string): Promise<any[]> {
+    const [participants, perDay] = await Promise.all([
+      this.prisma.tournamentParticipant.findMany({
+        where: { tournamentId, deletedAt: null },
+        orderBy: [{ overallAvgSeconds: { sort: 'desc', nulls: 'last' } }, { name: 'asc' }],
+      }),
+      this.prisma.pigeonFlight.groupBy({
+        by: ['participantId', 'dayId'],
+        where: { tournamentId },
+        _sum: { durationSeconds: true },
+        _count: { _all: true },
+      }),
+    ]);
+    return participants.map((p) => ({
+      ...p,
+      days: perDay
+        .filter((d) => d.participantId === p.id)
+        .map((d) => ({
+          dayId: d.dayId,
+          totalSeconds: d._sum.durationSeconds ?? 0,
+          returnedCount: d._count._all,
+        })),
+    }));
   }
 
   async participantDays(tournamentId: string, participantId: string): Promise<any> {

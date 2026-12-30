@@ -1,29 +1,57 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/contact_launcher.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class TournamentContactDialog extends StatelessWidget {
-  final String organizerName;
+  final String name;
+
+  /// What this person is in the tournament, e.g. "Organizer".
+  final String role;
   final String phoneNumber;
 
   const TournamentContactDialog({
     super.key,
-    this.organizerName = 'Ahmed Loft',
-    this.phoneNumber = '+92 300 1234567',
+    required this.name,
+    required this.role,
+    required this.phoneNumber,
   });
 
-  static Future<void> show(BuildContext context, {String organizerName = 'Ahmed Loft', String phoneNumber = '+92 300 1234567'}) {
+  static Future<void> show(
+    BuildContext context, {
+    required String name,
+    required String role,
+    required String phoneNumber,
+  }) {
     return showModalBottomSheet(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (ctx) => TournamentContactDialog(organizerName: organizerName, phoneNumber: phoneNumber),
+      builder: (ctx) => TournamentContactDialog(name: name, role: role, phoneNumber: phoneNumber),
     );
+  }
+
+  Future<void> _open(BuildContext context, Future<bool> Function(String phone) launch) async {
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    if (!await launch(phoneNumber)) {
+      messenger.showSnackBar(SnackBar(content: Text(AppStrings.current.couldNotOpen(phoneNumber))));
+    }
+  }
+
+  Future<void> _copy(BuildContext context) async {
+    final messenger = ScaffoldMessenger.of(context);
+    Navigator.of(context).pop();
+    await Clipboard.setData(ClipboardData(text: phoneNumber));
+    messenger.showSnackBar(SnackBar(content: Text(AppStrings.current.numberCopied)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.card,
@@ -46,7 +74,7 @@ class TournamentContactDialog extends StatelessWidget {
             radius: 24,
             backgroundColor: AppColors.brand,
             child: Text(
-              organizerName.isNotEmpty ? organizerName[0] : 'A',
+              name.isNotEmpty ? name[0] : '?',
               style: AppTextStyles.h3.copyWith(color: Colors.white),
             ),
           ),
@@ -54,8 +82,8 @@ class TournamentContactDialog extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Text(organizerName, style: AppTextStyles.h4),
-              Text(' · Organizer', style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontWeight: FontWeight.w600)),
+              Flexible(child: Text(name, style: AppTextStyles.h4, overflow: TextOverflow.ellipsis)),
+              Text(' · $role', style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontWeight: FontWeight.w600)),
             ],
           ),
           const SizedBox(height: 4),
@@ -65,30 +93,23 @@ class TournamentContactDialog extends StatelessWidget {
             icon: Icons.chat_bubble_outline_rounded,
             iconBg: AppColors.whatsApp,
             title: 'WhatsApp',
-            onTap: () => Navigator.of(context).pop(),
-          ),
-          const SizedBox(height: 10),
-          _OptionTile(
-            icon: Icons.business_center_rounded,
-            iconBg: AppColors.whatsAppBusiness,
-            title: 'WhatsApp Business',
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => _open(context, openWhatsApp),
           ),
           const SizedBox(height: 10),
           _OptionTile(
             icon: Icons.phone_rounded,
             iconBg: AppColors.brand,
-            title: 'Call',
-            trailing: 'Dial pad',
-            onTap: () => Navigator.of(context).pop(),
+            title: s.call,
+            trailing: s.dialPad,
+            onTap: () => _open(context, openDialer),
           ),
           const SizedBox(height: 10),
           _OptionTile(
             icon: Icons.copy_rounded,
             iconBg: AppColors.soft,
             iconColor: AppColors.ink2,
-            title: 'Copy number',
-            onTap: () => Navigator.of(context).pop(),
+            title: s.copyNumber,
+            onTap: () => _copy(context),
           ),
         ],
       ),

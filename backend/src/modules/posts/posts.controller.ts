@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../../shared/auth/decorators';
+import { Feature } from '../app-control/feature.guard';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { PostUseCases } from './post.use-cases';
 import { CreatePostSchema, ReportSchema, toPost, type CreatePostDto, type ReportDto } from './post.presentation';
@@ -29,6 +30,7 @@ export class PostsController {
     return toPost(await this.uc.detail(id, u.id));
   }
 
+  @Feature('posting')
   @Post('posts')
   async create(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(CreatePostSchema)) b: CreatePostDto) {
     const r = await this.uc.create(u.id, b.content, b.image_url);

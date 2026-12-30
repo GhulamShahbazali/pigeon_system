@@ -60,6 +60,15 @@ class _UserTournamentsScreenState extends State<UserTournamentsScreen> {
     );
   }
 
+  Future<void> _openTournament(String id) async {
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: id)),
+    );
+    if (deleted == true && mounted) {
+      setState(() => _tournaments = _tournaments.where((t) => t.id != id).toList());
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
@@ -224,6 +233,7 @@ class _UserTournamentsScreenState extends State<UserTournamentsScreen> {
             views: item.viewCount.toString(),
             phase: item.phase,
             avatarUrl: item.organizer?.photoUrl,
+            coverUrl: item.coverUrl,
             coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
             onOrganizerTap: () {
               final oid = item.organizer?.id;
@@ -231,15 +241,7 @@ class _UserTournamentsScreenState extends State<UserTournamentsScreen> {
                 context.push('/user/$oid?name=${Uri.encodeComponent(item.organizer?.displayName ?? '')}');
               }
             },
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (ctx) => TournamentDetailScreen(
-                    tournamentId: item.id,
-                  ),
-                ),
-              );
-            },
+            onTap: () => _openTournament(item.id),
           );
         },
       ),

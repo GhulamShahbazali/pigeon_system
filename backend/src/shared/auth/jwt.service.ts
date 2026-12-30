@@ -11,6 +11,7 @@ export interface JwtClaims {
   role: string;
   scope: JwtScope;
   jti: string;
+  iat?: number; // set when signed
 }
 
 const TTL: Record<JwtScope, string> = { session: '7d', onboarding: '30m' };
@@ -22,7 +23,7 @@ export class JwtService {
     this.secret = config.getOrThrow<string>('JWT_SECRET');
   }
 
-  sign(payload: Omit<JwtClaims, 'jti'>): { token: string; jti: string; expiresAt: Date } {
+  sign(payload: Omit<JwtClaims, 'jti' | 'iat'>): { token: string; jti: string; expiresAt: Date } {
     const jti = randomUUID();
     const expiresIn = TTL[payload.scope];
     const token = jwt.sign({ ...payload, jti }, this.secret, {

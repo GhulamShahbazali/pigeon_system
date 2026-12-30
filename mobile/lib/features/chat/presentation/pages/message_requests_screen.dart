@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../data/chat_repository.dart';
 import '../../data/models/chat_models.dart';
 import 'request_detail_screen.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class MessageRequestsScreen extends StatefulWidget {
   const MessageRequestsScreen({super.key});
@@ -15,6 +16,8 @@ class MessageRequestsScreen extends StatefulWidget {
 }
 
 class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
+  AppStrings get s => AppStrings.current;
+
   final ChatRepository _repo = sl<ChatRepository>();
   List<ConversationModel> _requests = [];
   bool _loading = true;
@@ -52,6 +55,7 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -62,7 +66,7 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text('Requests', style: AppTextStyles.h3),
+        title: Text(s.messageRequests, style: AppTextStyles.h3),
         centerTitle: true,
       ),
       body: _buildBody(),
@@ -85,9 +89,9 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
               child: const Icon(Icons.mark_email_unread_outlined, size: 34, color: AppColors.mut),
             ),
             const SizedBox(height: 14),
-            Text('No message requests', style: AppTextStyles.h4),
+            Text(s.noMessageRequests, style: AppTextStyles.h4),
             const SizedBox(height: 4),
-            Text('When someone messages you first, it shows up here.',
+            Text(s.messageRequestsEmptyHint,
                 textAlign: TextAlign.center,
                 style: AppTextStyles.body.copyWith(color: AppColors.mut)),
           ],
@@ -102,7 +106,7 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             child: Text(
-              'People who messaged you first. Accept to start chatting — they can only send more once you do.',
+              s.messageRequestsHint,
               style: AppTextStyles.body.copyWith(color: AppColors.sub, fontSize: 13, height: 1.4),
             ),
           ),
@@ -131,7 +135,7 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
                           Text(req.otherName, style: AppTextStyles.bodyBold),
                           const SizedBox(height: 3),
                           Text(
-                            req.lastMessagePreview ?? 'Sent you a message request',
+                            req.lastMessagePreview ?? s.sentYouRequest,
                             style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

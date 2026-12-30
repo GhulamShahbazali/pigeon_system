@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_event.dart';
 import '../../../../app/bloc/navigation_state.dart';
+import '../../../../core/app_status/app_status_service.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../../../core/local_storage/json_cache_service.dart';
@@ -15,6 +16,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/pigeon_logo.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../home/presentation/widgets/live_now_strip.dart';
+import '../../../notifications/data/unread_badges.dart';
 import '../../../posts/data/posts_repository.dart';
 import '../../../posts/presentation/widgets/post_card.dart';
 import '../../../tournaments/data/models/tournament_card_model.dart';
@@ -22,6 +24,7 @@ import '../../../tournaments/data/tournaments_repository.dart';
 import '../../../tournaments/presentation/pages/tournament_detail_screen.dart';
 import '../../../tournaments/presentation/widgets/tournament_card.dart';
 import '../../../tournaments/presentation/widgets/trending_tournament_row.dart';
+import '../../../../core/result/result.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -36,11 +39,16 @@ class _HomeScreenState extends State<HomeScreen> {
   final RecordsRepository _recordsRepo = sl<RecordsRepository>();
   final SocketService _socket = sl<SocketService>();
   final JsonCacheService _cache = sl<JsonCacheService>();
+  final UnreadBadges _unread = sl<UnreadBadges>();
+  final _appStatus = sl<AppStatusService>();
 
   static const int _homeTabIndex = 0;
   bool _refreshing = false;
 
   List<TournamentCardModel> _tournaments = [];
+
+  /// Why the last refresh was incomplete; null when all of it worked.
+  String? _error;
   List<LiveRecordPreviewModel> _liveRecords = [];
   List<PostModel> _posts = [];
   final Set<String> _likedPostIds = {};
@@ -150,6 +158,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _loadDashboardData() async {
     if (mounted) setState(() => _refreshing = true);
+    _unread.refresh();
     // Fire the requests together and await them in parallel — they are
     // independent, so there's no reason to pay the round-trips back-to-back.
     final tFuture = _tournamentsRepo.getTournaments(tab: 'all');
@@ -163,7 +172,9 @@ class _HomeScreenState extends State<HomeScreen> {
 
     // On failure (e.g. offline) we keep whatever is already shown (cache) — the
     // content never blanks out.
+    final failure = [tResult, pResult, lResult].whereType<FailureResult<Object?>>().firstOrNull;
     setState(() {
+      _error = failure?.message;
       if (lResult.isSuccess) {
         _liveRecords = (lResult as dynamic).data as List<LiveRecordPreviewModel>;
       }
@@ -188,6 +199,28 @@ class _HomeScreenState extends State<HomeScreen> {
       _cache.writeList('home_posts', _posts.map((e) => e.toJson()).toList());
     }
   }
+
+  Future<void> _openTournament(String id) async {
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: id)),
+    );
+    if (deleted == true && mounted) {
+      setState(() => _tournaments = _tournaments.where((t) => t.id != id).toList());
+    }
+  }
+
+  Widget _buildError(String message, AppStrings s) => Container(
+        color: AppColors.danger50,
+        padding: const EdgeInsetsDirectional.only(start: 20, end: 8),
+        child: Row(
+          children: [
+            const Icon(Icons.error_outline_rounded, size: 18, color: AppColors.danger),
+            const SizedBox(width: 10),
+            Expanded(child: Text(message, style: AppTextStyles.caption.copyWith(color: AppColors.danger))),
+            TextButton(onPressed: _loadDashboardData, child: Text(s.retry)),
+          ],
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -214,6 +247,7 @@ class _HomeScreenState extends State<HomeScreen> {
               )
             else
               const SizedBox.shrink(),
+            if (_error != null) _buildError(_error!, s),
             Expanded(
               child: RefreshIndicator(
           color: AppColors.brand,
@@ -241,17 +275,34 @@ class _HomeScreenState extends State<HomeScreen> {
                       const SizedBox(width: 8),
                       _buildIconButton(
                         icon: Icons.chat_bubble_outline_rounded,
-                        badge: true,
+                        unread: _unread.chats,
                         onTap: () => context.push('/messages'),
                       ),
                       const SizedBox(width: 8),
                       _buildIconButton(
                         icon: Icons.notifications_none_rounded,
-                        badge: true,
+                        unread: _unread.notifications,
                         onTap: () => context.push('/notifications'),
                       ),
                     ],
                   ),
+                ),
+              ),
+
+              // Notice set in the admin panel
+              SliverToBoxAdapter(
+                child: ListenableBuilder(
+                  listenable: _appStatus,
+                  builder: (context, _) {
+                    final notice = _appStatus.info.notice;
+                    if (notice == null) return const SizedBox.shrink();
+                    return Container(
+                      width: double.infinity,
+                      color: AppColors.brand50,
+                      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 11),
+                      child: Text(notice, style: AppTextStyles.captionBold.copyWith(color: AppColors.brandDark)),
+                    );
+                  },
                 ),
               ),
 
@@ -342,7 +393,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: TournamentCard(
                     title: _tournaments.first.title,
                     organizer:
-                        _tournaments.first.organizer?.displayName ?? 'Organizer',
+                        _tournaments.first.organizer?.displayName ?? s.organizer,
                     days: _tournaments.first.daysDisplay,
                     schedule: _tournaments.first.scheduleDisplay,
                     pigeons: _tournaments.first.pigeonCount,
@@ -350,6 +401,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     views: _tournaments.first.viewCount.toString(),
                     phase: _tournaments.first.phase,
                     avatarUrl: _tournaments.first.organizer?.photoUrl,
+                    coverUrl: _tournaments.first.coverUrl,
                     coverGradient: AppColors.duskMesh,
                     onOrganizerTap: () {
                       final oid = _tournaments.first.organizer?.id;
@@ -357,15 +409,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         context.push('/user/$oid?name=${Uri.encodeComponent(_tournaments.first.organizer?.displayName ?? '')}');
                       }
                     },
-                    onTap: () {
-                      Navigator.of(context).push(
-                        MaterialPageRoute(
-                          builder: (ctx) => TournamentDetailScreen(
-                            tournamentId: _tournaments.first.id,
-                          ),
-                        ),
-                      );
-                    },
+                    onTap: () => _openTournament(_tournaments.first.id),
                   ),
                 ),
               ],
@@ -407,19 +451,10 @@ class _HomeScreenState extends State<HomeScreen> {
                       ..._tournaments.skip(1).take(3).map(
                             (t) => TrendingTournamentRow(
                               title: t.title,
-                              detail: '${t.daysDisplay} · ${t.pigeonCount} pigeons',
-                              average: 'Live Standings',
-                              isLive: t.isLive,
+                              detail: '${t.daysDisplay} · ${s.pigeonsCount(t.pigeonCount)}',
+                              phase: t.phase,
                               thumbGradient: AppColors.heroMeshSky,
-                              onTap: () {
-                                Navigator.of(context).push(
-                                  MaterialPageRoute(
-                                    builder: (ctx) => TournamentDetailScreen(
-                                      tournamentId: t.id,
-                                    ),
-                                  ),
-                                );
-                              },
+                              onTap: () => _openTournament(t.id),
                             ),
                           ),
                     ],
@@ -519,7 +554,12 @@ class _HomeScreenState extends State<HomeScreen> {
                         views: (_postViewCounts[post.id] ?? post.viewCount).toString(),
                         isLiked: _likedPostIds.contains(post.id),
                         onLikePressed: () => _togglePostLike(post.id),
-                        onTap: () => context.push('/posts/detail', extra: post),
+                        onTap: () async {
+                          final hidden = await context.push<bool>('/posts/detail', extra: post);
+                          if (hidden == true && mounted) {
+                            setState(() => _posts = _posts.where((p) => p.id != post.id).toList());
+                          }
+                        },
                         onAuthorTap: () => context.push(
                           '/user/${post.author.id}',
                           extra: post.author,
@@ -546,7 +586,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildIconButton({
     required IconData icon,
-    bool badge = false,
+    ValueNotifier<int>? unread,
     required VoidCallback onTap,
   }) {
     return InkWell(
@@ -563,16 +603,17 @@ class _HomeScreenState extends State<HomeScreen> {
           clipBehavior: Clip.none,
           children: [
             Icon(icon, size: 20, color: AppColors.ink),
-            if (badge)
+            if (unread != null)
               Positioned(
                 top: -2,
                 right: -2,
-                child: Container(
-                  width: 7,
-                  height: 7,
-                  decoration: const BoxDecoration(
-                    color: AppColors.brand,
-                    shape: BoxShape.circle,
+                child: ValueListenableBuilder(
+                  valueListenable: unread,
+                  builder: (_, count, dot) => Visibility(visible: count > 0, child: dot!),
+                  child: Container(
+                    width: 7,
+                    height: 7,
+                    decoration: const BoxDecoration(color: AppColors.brand, shape: BoxShape.circle),
                   ),
                 ),
               ),

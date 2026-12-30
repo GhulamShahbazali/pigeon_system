@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import '../../../../core/di/injection_container.dart';
+import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../data/records_repository.dart';
+import '../widgets/add_landing_sheet.dart';
+import 'private_record_detail_screen.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class LiveRecordScreen extends StatefulWidget {
   final String? recordId;
@@ -23,7 +27,11 @@ class LiveRecordScreen extends StatefulWidget {
 }
 
 class _LiveRecordScreenState extends State<LiveRecordScreen> {
+  AppStrings get s => AppStrings.current;
+
   final RecordsRepository _recordsRepository = sl<RecordsRepository>();
+  final SocketService _socket = sl<SocketService>();
+  String? _subscribedId;
 
   RecordDetailModel? _record;
   bool _isLoading = true;
@@ -39,11 +47,26 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
     _loadRecord();
   }
 
-  Future<void> _loadRecord() async {
-    setState(() {
-      _isLoading = true;
-      _errorMessage = null;
-    });
+  @override
+  void dispose() {
+    final id = _subscribedId;
+    if (id != null) _socket.unsubscribeRecord(id, _onRecordChanged);
+    super.dispose();
+  }
+
+  /// A landing was added, or the owner ended the record.
+  void _onRecordChanged(dynamic data) {
+    if (!mounted || data is! Map || data['record_id'] != _subscribedId) return;
+    _loadRecord(silent: true);
+  }
+
+  Future<void> _loadRecord({bool silent = false}) async {
+    if (!silent) {
+      setState(() {
+        _isLoading = true;
+        _errorMessage = null;
+      });
+    }
 
     String? targetId = widget.recordId;
 
@@ -56,7 +79,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
       } else {
         setState(() {
           _isLoading = false;
-          _errorMessage = 'No live record found.';
+          _errorMessage = s.noLiveRecordFound;
         });
         return;
       }
@@ -64,6 +87,11 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
 
     final result = await _recordsRepository.getRecordDetail(targetId);
     if (!mounted) return;
+    if (silent && result.isFailure) return;
+    if (_subscribedId == null && result.isSuccess) {
+      _subscribedId = targetId;
+      _socket.subscribeRecord(targetId, _onRecordChanged);
+    }
 
     result.when(
       success: (data) {
@@ -103,115 +131,21 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
   }
 
   Future<void> _showAddLandingSheet() async {
-    if (_record == null) return;
-    final nameController = TextEditingController();
-    TimeOfDay selectedTime = TimeOfDay.now();
-
-    await showModalBottomSheet(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (ctx) {
-        return StatefulBuilder(
-          builder: (context, setSheetState) {
-            return Padding(
-              padding: EdgeInsets.only(bottom: MediaQuery.of(context).viewInsets.bottom),
-              child: Container(
-                decoration: const BoxDecoration(
-                  color: AppColors.card,
-                  borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
-                ),
-                padding: EdgeInsets.fromLTRB(20, 16, 20, 24 + MediaQuery.of(context).viewPadding.bottom),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Center(
-                      child: Container(
-                        width: 40,
-                        height: 4,
-                        decoration: BoxDecoration(
-                          color: AppColors.line,
-                          borderRadius: BorderRadius.circular(2),
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 14),
-                    Text('Add Pigeon Landing', style: AppTextStyles.h3),
-                    const SizedBox(height: 16),
-                    TextField(
-                      controller: nameController,
-                      decoration: InputDecoration(
-                        labelText: 'Pigeon Name / Tag',
-                        hintText: 'e.g. Shaheen, 402',
-                        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      autofocus: true,
-                    ),
-                    const SizedBox(height: 14),
-                    ListTile(
-                      contentPadding: EdgeInsets.zero,
-                      title: const Text('Landing Time', style: TextStyle(fontWeight: FontWeight.w600)),
-                      trailing: TextButton.icon(
-                        icon: const Icon(Icons.access_time_rounded),
-                        label: Text(selectedTime.format(context)),
-                        onPressed: () async {
-                          final picked = await showTimePicker(
-                            context: context,
-                            initialTime: selectedTime,
-                          );
-                          if (picked != null) {
-                            setSheetState(() => selectedTime = picked);
-                          }
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    ElevatedButton(
-                      style: ElevatedButton.styleFrom(
-                        backgroundColor: AppColors.brand,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(vertical: 14),
-                        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                      ),
-                      onPressed: () async {
-                        final name = nameController.text.trim();
-                        if (name.isEmpty) return;
-
-                        final now = DateTime.now();
-                        final landingDateTime = DateTime(
-                          now.year,
-                          now.month,
-                          now.day,
-                          selectedTime.hour,
-                          selectedTime.minute,
-                        );
-
-                        Navigator.of(ctx).pop();
-                        final res = await _recordsRepository.addPigeon(
-                          _record!.id,
-                          pigeonName: name,
-                          landingTime: landingDateTime,
-                        );
-                        if (!mounted) return;
-                        res.when(
-                          success: (_) => _loadRecord(),
-                          failure: (message, _) {
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(content: Text(message)),
-                            );
-                          },
-                        );
-                      },
-                      child: const Text('Record Landing', style: TextStyle(fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-            );
-          },
-        );
-      },
+    final record = _record;
+    if (record == null) return;
+    final landing = await showAddLandingSheet(context);
+    if (landing == null) return;
+    final now = DateTime.now();
+    final res = await _recordsRepository.addPigeon(
+      record.id,
+      pigeonName: landing.name,
+      landingTime: DateTime(now.year, now.month, now.day, landing.time.hour, landing.time.minute),
+    );
+    if (!mounted) return;
+    res.when(
+      success: (_) => _loadRecord(silent: true),
+      failure: (message, _) =>
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message))),
     );
   }
 
@@ -220,14 +154,14 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('End Live Record?'),
-        content: const Text('This will complete your live flight record and save it to your history.'),
+        title: Text(s.endLiveQuestion),
+        content: Text(s.endLiveExplain),
         actions: [
-          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: const Text('Cancel')),
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.cancel)),
           ElevatedButton(
             style: ElevatedButton.styleFrom(backgroundColor: AppColors.danger, foregroundColor: Colors.white),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('End & Save'),
+            child: Text(s.endAndSave),
           ),
         ],
       ),
@@ -239,7 +173,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
       res.when(
         success: (_) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Live record ended and saved to history.')),
+            SnackBar(content: Text(s.liveEndedSaved)),
           );
           Navigator.of(context).pop();
         },
@@ -254,6 +188,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     if (_isLoading) {
       return Scaffold(
         backgroundColor: AppColors.bg,
@@ -264,7 +199,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: Text(widget.loftName ?? 'Live Record', style: AppTextStyles.h4),
+          title: Text(widget.loftName ?? s.liveRecord, style: AppTextStyles.h4),
           centerTitle: true,
         ),
         body: const Center(child: CircularProgressIndicator(color: AppColors.brand)),
@@ -281,7 +216,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
             icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
             onPressed: () => Navigator.of(context).maybePop(),
           ),
-          title: Text(widget.loftName ?? 'Live Record', style: AppTextStyles.h4),
+          title: Text(widget.loftName ?? s.liveRecord, style: AppTextStyles.h4),
           centerTitle: true,
         ),
         body: Center(
@@ -292,12 +227,12 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
               children: [
                 const Icon(Icons.error_outline_rounded, size: 48, color: AppColors.mut),
                 const SizedBox(height: 12),
-                Text(_errorMessage ?? 'Record not found', style: AppTextStyles.h3),
+                Text(_errorMessage ?? s.recordNotFound, style: AppTextStyles.h3),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: _loadRecord,
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand, foregroundColor: Colors.white),
-                  child: const Text('Retry'),
+                  child: Text(s.retry),
                 ),
               ],
             ),
@@ -307,9 +242,10 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
     }
 
     final record = _record!;
+    if (_isOwner && !record.isLive) return PrivateRecordDetailScreen(recordId: record.id);
     final loftTitle = record.owner?.displayName != null
-        ? "${record.owner!.displayName}'s loft"
-        : (widget.loftName ?? "Live Flight");
+        ? s.loftOf(record.owner!.displayName)
+        : (widget.loftName ?? s.liveRecord);
 
     return Scaffold(
       backgroundColor: AppColors.bg,
@@ -324,7 +260,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
         title: Column(
           children: [
             Text(loftTitle, style: AppTextStyles.h4),
-            Text('Date: ${record.recordDate} · Fly: ${record.formattedFlyTime}',
+            Text(s.dateAndFly(record.recordDate, record.formattedFlyTime),
                 style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
           ],
         ),
@@ -346,7 +282,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
             Expanded(
               child: RefreshIndicator(
                 color: AppColors.brand,
-                onRefresh: _loadRecord,
+                onRefresh: () => _loadRecord(silent: true),
                 child: SingleChildScrollView(
                   physics: const AlwaysScrollableScrollPhysics(),
                   child: Column(
@@ -377,8 +313,8 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                                 child: Column(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
-                                    Text("You're live", style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
-                                    Text('${record.viewCount} viewers · ${record.returnedCount} landed',
+                                    Text(s.youAreLive, style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
+                                    Text(s.viewersAndLanded(record.viewCount, record.returnedCount),
                                         style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
                                   ],
                                 ),
@@ -395,7 +331,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                                     children: [
                                       const Icon(Icons.stop_rounded, color: Colors.white, size: 14),
                                       const SizedBox(width: 4),
-                                      Text('End', style: AppTextStyles.captionBold.copyWith(color: Colors.white)),
+                                      Text(s.end, style: AppTextStyles.captionBold.copyWith(color: Colors.white)),
                                     ],
                                   ),
                                 ),
@@ -407,7 +343,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.symmetric(vertical: 8),
-                          color: AppColors.ok50,
+                          color: record.isLive ? AppColors.ok50 : AppColors.soft,
                           alignment: Alignment.center,
                           child: Row(
                             mainAxisAlignment: MainAxisAlignment.center,
@@ -415,15 +351,16 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                               Container(
                                 width: 8,
                                 height: 8,
-                                decoration: const BoxDecoration(
-                                  color: AppColors.ok,
+                                decoration: BoxDecoration(
+                                  color: record.isLive ? AppColors.ok : AppColors.mut,
                                   shape: BoxShape.circle,
                                 ),
                               ),
                               const SizedBox(width: 8),
                               Text(
-                                'LIVE · updating now',
-                                style: AppTextStyles.captionBold.copyWith(color: AppColors.ok),
+                                record.isLive ? s.liveUpdating : s.recordHasEnded,
+                                style: AppTextStyles.captionBold
+                                    .copyWith(color: record.isLive ? AppColors.ok : AppColors.sub),
                               ),
                             ],
                           ),
@@ -444,9 +381,9 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                           ),
                           child: Row(
                             children: [
-                              Expanded(flex: 3, child: Text('Pigeon', style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
-                              Expanded(flex: 3, child: Text('Landed', style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
-                              Expanded(flex: 2, child: Text('Duration', textAlign: TextAlign.right, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                              Expanded(flex: 3, child: Text(s.pigeonLabel, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                              Expanded(flex: 3, child: Text(s.landedLabel, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                              Expanded(flex: 2, child: Text(s.durationLabel, textAlign: TextAlign.right, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
                             ],
                           ),
                         ),
@@ -467,7 +404,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                                   padding: const EdgeInsets.symmetric(vertical: 24, horizontal: 16),
                                   child: Center(
                                     child: Text(
-                                      'No pigeons have landed yet.',
+                                      s.noPigeonsLanded,
                                       style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                                     ),
                                   ),
@@ -503,7 +440,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                           Padding(
                             padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 20),
                             child: Text(
-                              'No landings recorded yet. Tap "Add landing" when a pigeon returns.',
+                              s.noLandingsOwner,
                               style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                               textAlign: TextAlign.center,
                             ),
@@ -526,7 +463,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                                       children: [
                                         Text(p.pigeonName, style: AppTextStyles.bodyBold),
                                         Text(
-                                          'Landed ${p.formattedLandingTime}',
+                                          s.landedAt(p.formattedLandingTime),
                                           style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                                         ),
                                       ],
@@ -544,7 +481,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                         Container(
                           margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
                           child: AppButton(
-                            text: 'Add landing',
+                            text: s.addLanding,
                             icon: Icons.add,
                             variant: AppButtonVariant.soft,
                             isFullWidth: true,
@@ -568,7 +505,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Total average · ${record.returnedCount} of ${record.totalPigeons} landed',
+                                Text(s.totalAverageLanded(record.returnedCount, record.totalPigeons),
                                     style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
                                 const SizedBox(height: 2),
                                 Text(record.formattedAverage, style: AppTextStyles.h2.copyWith(color: Colors.white)),
@@ -604,7 +541,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                                 children: [
                                   const Icon(Icons.emoji_events_outlined, color: AppColors.mut, size: 18),
                                   const SizedBox(width: 6),
-                                  Text('${record.totalPigeons} flown', style: AppTextStyles.bodyBold.copyWith(color: AppColors.sub)),
+                                  Text(s.flownCount(record.totalPigeons), style: AppTextStyles.bodyBold.copyWith(color: AppColors.sub)),
                                 ],
                               ),
                             ],
@@ -623,7 +560,7 @@ class _LiveRecordScreenState extends State<LiveRecordScreen> {
                   border: Border(top: BorderSide(color: AppColors.line)),
                 ),
                 child: AppButton(
-                  text: 'End live & save',
+                  text: s.endLiveAndSave,
                   icon: Icons.stop_rounded,
                   variant: AppButtonVariant.dark,
                   isFullWidth: true,

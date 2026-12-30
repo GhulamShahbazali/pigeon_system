@@ -1,7 +1,11 @@
 import 'package:flutter/material.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/widgets/app_button.dart';
+import '../../data/user_repository.dart';
 
 class NotificationPrivacySettingsScreen extends StatefulWidget {
   const NotificationPrivacySettingsScreen({super.key});
@@ -11,16 +15,46 @@ class NotificationPrivacySettingsScreen extends StatefulWidget {
 }
 
 class _NotificationPrivacySettingsScreenState extends State<NotificationPrivacySettingsScreen> {
-  bool _allowPush = true;
-  bool _newFollower = true;
-  bool _likes = true;
-  bool _tournamentUpdates = true;
-  bool _liveRecords = false;
-  bool _privateAccount = false;
+  final UserRepository _repo = sl<UserRepository>();
+
+  UserSettings? _settings;
+  bool _failed = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _load();
+  }
+
+  Future<void> _load() async {
+    setState(() => _failed = false);
+    final result = await _repo.getSettings();
+    if (!mounted) return;
+    setState(() {
+      _settings = result.dataOrNull;
+      _failed = result.isFailure;
+    });
+  }
+
+  /// Flips a switch at once and puts it back if the server refuses.
+  Future<void> _change(
+    UserSettings Function(UserSettings current, bool on) apply,
+    bool on,
+    Future<Result<void>> Function() save,
+  ) async {
+    setState(() => _settings = apply(_settings!, on));
+    final result = await save();
+    if (!mounted) return;
+    if (result case FailureResult(:final message)) {
+      setState(() => _settings = apply(_settings!, !on));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final settings = _settings;
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -34,53 +68,70 @@ class _NotificationPrivacySettingsScreenState extends State<NotificationPrivacyS
         title: Text(s.notifPrivacyTitle, style: AppTextStyles.h3),
         centerTitle: true,
       ),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
-        children: [
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-            child: Text(s.pushNotifications, style: AppTextStyles.labelUppercase),
-          ),
-          _ToggleTile(
-            title: s.allowPush,
-            subtitle: s.masterSwitch,
-            value: _allowPush,
-            onChanged: (v) => setState(() => _allowPush = v),
-          ),
-          _ToggleTile(
-            title: s.newFollowerToggle,
-            value: _newFollower,
-            onChanged: (v) => setState(() => _newFollower = v),
-          ),
-          _ToggleTile(
-            title: s.likesOnContent,
-            value: _likes,
-            onChanged: (v) => setState(() => _likes = v),
-          ),
-          _ToggleTile(
-            title: s.tournamentUpdates,
-            value: _tournamentUpdates,
-            onChanged: (v) => setState(() => _tournamentUpdates = v),
-          ),
-          _ToggleTile(
-            title: s.liveRecordFollow,
-            value: _liveRecords,
-            onChanged: (v) => setState(() => _liveRecords = v),
-          ),
+      body: settings != null
+          ? _buildSwitches(s, settings)
+          : Center(
+              child: _failed
+                  ? Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(s.couldNotLoad, style: AppTextStyles.bodyBold),
+                        const SizedBox(height: 12),
+                        AppButton(text: s.retry, isFullWidth: false, onPressed: _load),
+                      ],
+                    )
+                  : const CircularProgressIndicator(color: AppColors.brand),
+            ),
+    );
+  }
 
-          Padding(
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
-            child: Text(s.privacy, style: AppTextStyles.labelUppercase),
+  Widget _buildSwitches(AppStrings s, UserSettings settings) {
+    final pushOn = settings.notification('pushEnabled');
+    Widget notification(String key, String title, {String? subtitle}) {
+      final enabled = key == 'pushEnabled' || pushOn;
+      return _ToggleTile(
+        title: title,
+        subtitle: subtitle,
+        value: enabled && settings.notification(key),
+        onChanged: enabled
+            ? (on) => _change(
+                  (current, value) => current.withNotification(key, value),
+                  on,
+                  () => _repo.setNotification(key, on),
+                )
+            : null,
+      );
+    }
+
+    return ListView(
+      padding: const EdgeInsets.symmetric(vertical: 8),
+      children: [
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
+          child: Text(s.pushNotifications, style: AppTextStyles.labelUppercase),
+        ),
+        notification('pushEnabled', s.allowPush, subtitle: s.masterSwitch),
+        notification('notifyMessages', s.messagesToggle),
+        notification('notifyNewFollower', s.newFollowerToggle),
+        notification('notifyLikes', s.likesOnContent),
+        notification('notifyFollowedTournament', s.tournamentUpdates),
+        notification('notifyLiveRecord', s.liveRecordFollow),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
+          child: Text(s.privacy, style: AppTextStyles.labelUppercase),
+        ),
+        _ToggleTile(
+          title: s.showOnlineStatus,
+          subtitle: s.showOnlineStatusSubtitle,
+          icon: Icons.circle,
+          value: settings.showOnlineStatus,
+          onChanged: (on) => _change(
+            (current, value) => current.withOnlineStatus(value),
+            on,
+            () => _repo.setOnlineStatus(on),
           ),
-          _ToggleTile(
-            title: s.privateAccount,
-            subtitle: s.privateAccountSubtitle,
-            icon: Icons.lock_outline_rounded,
-            value: _privateAccount,
-            onChanged: (v) => setState(() => _privateAccount = v),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }
@@ -90,7 +141,7 @@ class _ToggleTile extends StatelessWidget {
   final String? subtitle;
   final IconData? icon;
   final bool value;
-  final ValueChanged<bool> onChanged;
+  final ValueChanged<bool>? onChanged;
 
   const _ToggleTile({
     required this.title,

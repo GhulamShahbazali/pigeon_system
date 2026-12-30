@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Post, Req } from '@nestjs/common';
 import { Request } from 'express';
-import { Public } from '../../../shared/auth/decorators';
+import { AllowSuspended, Public } from '../../../shared/auth/decorators';
+import { Feature } from '../../app-control/feature.guard';
 import { CurrentUser, AuthUser } from '../../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../../shared/pipes/zod-validation.pipe';
 import { PrismaAuthRepository } from '../data/prisma-auth.repository';
@@ -82,6 +83,7 @@ export class AuthController {
   }
 
   @Public()
+  @Feature('signups')
   @Post('complete-signup')
   async complete(
     @Req() req: Request,
@@ -120,6 +122,7 @@ export class AuthController {
     return toUserResponse(u);
   }
 
+  @AllowSuspended()
   @Post('device')
   async registerDevice(
     @CurrentUser() user: AuthUser,
@@ -134,6 +137,7 @@ export class AuthController {
     return { data: { device_id: deviceId } };
   }
 
+  @AllowSuspended()
   @Delete('session/current')
   @HttpCode(204)
   async logout(@CurrentUser() user: AuthUser) {

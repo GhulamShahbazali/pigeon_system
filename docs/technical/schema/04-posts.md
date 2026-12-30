@@ -21,6 +21,7 @@
 | `share_count` | integer | Yes | denormalized, default 0 |
 | `view_count` | integer | Yes | denormalized, default 0 |
 | `hidden_until` | timestamp | No | moderator temp hide (§9); feed filters `hidden_until IS NULL OR < NOW()` |
+| `pinned_at` | timestamp | No | pinned by the SuperAdmin; pinned posts come first in the feed |
 | `created_at` | timestamp | Yes | |
 | `updated_at` | timestamp | Yes | |
 | `deleted_at` | timestamp | No | soft delete |

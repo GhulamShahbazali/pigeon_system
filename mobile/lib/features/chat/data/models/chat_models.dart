@@ -1,3 +1,5 @@
+import '../../../../core/localization/app_strings.dart';
+
 // Chat domain models mapped from the backend REST + socket payloads.
 
 class ChatMediaModel {
@@ -77,6 +79,7 @@ class ConversationModel {
   final String? otherPhotoUrl;
   final String? lastMessagePreview;
   final bool isOnline;
+  final bool isUnread;
 
   ConversationModel({
     required this.id,
@@ -87,6 +90,7 @@ class ConversationModel {
     this.otherPhotoUrl,
     this.lastMessagePreview,
     this.isOnline = false,
+    this.isUnread = false,
   });
 
   ConversationModel copyWith({
@@ -104,6 +108,7 @@ class ConversationModel {
         otherPhotoUrl: otherPhotoUrl ?? this.otherPhotoUrl,
         lastMessagePreview: lastMessagePreview ?? this.lastMessagePreview,
         isOnline: isOnline ?? this.isOnline,
+        isUnread: isUnread,
       );
 
   factory ConversationModel.fromJson(Map<String, dynamic> json) {
@@ -113,13 +118,13 @@ class ConversationModel {
     if (last != null) {
       switch (last['type']?.toString()) {
         case 'voice':
-          preview = '🎤 Voice message';
+          preview = AppStrings.current.voiceMessage;
           break;
         case 'image':
-          preview = '📷 Photo';
+          preview = AppStrings.current.photoMessage;
           break;
         case 'video':
-          preview = '🎬 Video';
+          preview = AppStrings.current.videoMessage;
           break;
         default:
           preview = last['body']?.toString();
@@ -130,10 +135,11 @@ class ConversationModel {
       status: json['status']?.toString() ?? 'active',
       lastMessageAt: DateTime.tryParse(json['last_message_at']?.toString() ?? '')?.toLocal(),
       otherUserId: (other?['id'] ?? json['other_user_id'])?.toString(),
-      otherName: other?['display_name']?.toString() ?? 'Pigeon fancier',
+      otherName: other?['display_name']?.toString() ?? AppStrings.current.flyer,
       otherPhotoUrl: other?['photo_url']?.toString(),
       lastMessagePreview: preview,
       isOnline: other?['is_online'] == true,
+      isUnread: json['is_unread'] == true,
     );
   }
 
@@ -146,8 +152,8 @@ class ConversationModel {
       return '$hour12:${t.minute.toString().padLeft(2, '0')} ${t.hour < 12 ? 'AM' : 'PM'}';
     }
     final diff = now.difference(t).inDays;
-    if (diff == 1) return 'Yest';
-    if (diff < 7) return '${diff}d';
+    if (diff == 1) return AppStrings.current.yesterdayShort;
+    if (diff < 7) return AppStrings.current.daysShort(diff);
     return '${t.day}/${t.month}';
   }
 }

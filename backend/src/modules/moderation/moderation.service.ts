@@ -1,15 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../shared/prisma/prisma.service';
-import { EmitService } from '../../shared/socket/emit.service';
-import { RedisService } from '../../shared/redis/redis.service';
+import { AdminUsersService } from './admin-users.service';
 import { NotFoundError } from '../../shared/errors/common-errors';
 
 @Injectable()
 export class ModerationService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly emit: EmitService,
-    private readonly redis: RedisService,
+    private readonly users: AdminUsersService,
   ) {}
 
   createReport(reporterId: string, targetType: string, targetId: string, reason: string, note?: string) {
@@ -42,46 +40,10 @@ export class ModerationService {
       if (report.targetType === 'tournament' && action === 'remove')
         await this.prisma.tournament.updateMany({ where: { id: report.targetId }, data: { deletedAt: new Date() } });
     }
-    if (action === 'block' && report.targetType === 'user') await this.suspend(adminId, report.targetId, note);
+    if (action === 'block' && report.targetType === 'user') {
+      await this.users.suspend(adminId, report.targetId, { message: note, until: null, hideContent: true });
+    }
     await this.log(adminId, action === 'dismiss' ? 'unblock' : (action as any), report.targetType, report.targetId, note);
-  }
-
-  async listUsers(q: string | undefined, offset: number, limit: number) {
-    const where = q
-      ? { OR: [{ username: { contains: q.toLowerCase() } }, { displayName: { contains: q, mode: 'insensitive' as const } }] }
-      : {};
-    const [data, total] = await Promise.all([
-      this.prisma.user.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: offset,
-        take: limit,
-        select: { id: true, displayName: true, username: true, email: true, isSuspended: true, createdAt: true },
-      }),
-      this.prisma.user.count({ where }),
-    ]);
-    return { data, total };
-  }
-
-  async suspend(adminId: string, userId: string, reason?: string, until?: Date) {
-    await this.prisma.$transaction([
-      this.prisma.userSuspension.create({ data: { userId, moderatorId: adminId, reason, suspendedUntil: until } }),
-      this.prisma.user.update({ where: { id: userId }, data: { isSuspended: true } }),
-    ]);
-    // invalidate session caches so the suspension takes effect
-    const jtis = await this.redis.client.smembers(`user_sessions:${userId}`).catch(() => [] as string[]);
-    if (jtis.length) await this.redis.client.del(...jtis.map((j) => `session:${j}`)).catch(() => null);
-    this.emit.toUser(userId, 'user.suspended', { suspended_until: until ?? null });
-    await this.log(adminId, 'suspend', 'user', userId, reason);
-  }
-
-  async unsuspend(adminId: string, userId: string) {
-    await this.prisma.$transaction([
-      this.prisma.userSuspension.updateMany({ where: { userId, liftedAt: null }, data: { liftedAt: new Date() } }),
-      this.prisma.user.update({ where: { id: userId }, data: { isSuspended: false } }),
-    ]);
-    this.emit.toUser(userId, 'user.suspension_lifted', {});
-    await this.log(adminId, 'unsuspend', 'user', userId);
   }
 
   /** SuperAdmin override: edit a tournament's cosmetic/contact fields only (T15).

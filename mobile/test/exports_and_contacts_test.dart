@@ -1,0 +1,63 @@
+import 'package:excel/excel.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:pigeon_system/core/notifications/notification_route.dart';
+import 'package:pigeon_system/core/utils/contact_launcher.dart';
+import 'package:pigeon_system/features/records/data/records_repository.dart';
+import 'package:pigeon_system/features/tournaments/data/record_exporter.dart';
+
+void main() {
+  test('a notification opens what it is about', () {
+    expect(notificationRoute('post', '7'), '/posts/detail/7');
+    expect(notificationRoute('record', '7'), '/records/live/7');
+    expect(notificationRoute('post', ''), isNull);
+    expect(notificationRoute('conversation', '7'), isNull);
+  });
+
+  test('numbers reach WhatsApp in international form', () {
+    expect(internationalDigits('0300 1234567'), '923001234567');
+    expect(internationalDigits('+92 300-1234567'), '923001234567');
+    expect(internationalDigits('0092 300 1234567'), '923001234567');
+    expect(internationalDigits('+971 50 123 4567'), '971501234567');
+  });
+
+  test('a landing before the release belongs to the next morning', () {
+    final record = RecordDetailModel.fromJson({
+      'id': 'r',
+      'record_date': '2026-10-15',
+      'fly_time': '06:00',
+      'release_at': DateTime(2026, 10, 15, 6).toUtc().toIso8601String(),
+    });
+    expect(record.landingAt(12, 30), DateTime(2026, 10, 15, 12, 30));
+    expect(record.landingAt(1, 15), DateTime(2026, 10, 16, 1, 15));
+  });
+
+  group('standings export', () {
+    final data = StandingsExportData(
+      tournamentTitle: 'Azadi cup — 2026',
+      organizerName: 'شہباز',
+      rows: [
+        (name: 'Ali', returnedCount: 3, totalSeconds: 48060),
+        (name: 'احمد', returnedCount: 0, totalSeconds: null),
+      ],
+    );
+
+    test('text lists everyone in order', () {
+      expect(
+        RecordExporter.buildStandingsText(data),
+        allOf(contains('1. Ali — 13h 21m 0s (3 landed)'), contains('2. احمد — — (0 landed)')),
+      );
+    });
+
+    test('Excel holds the names and totals', () {
+      final sheet = Excel.decodeBytes(RecordExporter.buildStandingsExcel(data)!).tables.values.first;
+      final cells = sheet.rows.map((r) => r.map((c) => c?.value.toString()).toList()).toList();
+      expect(cells, contains(equals(['1', 'Ali', '3', '13h 21m 0s'])));
+      expect(cells.last[1], 'احمد');
+    });
+
+    test('PDF is created', () async {
+      final bytes = await RecordExporter.buildStandingsPdf(data);
+      expect(String.fromCharCodes(bytes.take(5)), '%PDF-');
+    });
+  });
+}

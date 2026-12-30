@@ -34,6 +34,16 @@ export const AddParticipantSchema = z.object({
 });
 export type AddParticipantDto = z.infer<typeof AddParticipantSchema>;
 
+// null clears an optional field.
+export const UpdateParticipantSchema = z.object({
+  name: z.string().min(1).max(80).optional(),
+  photo_url: mediaUrl().nullable().optional(),
+  contact_no: z.string().max(40).nullable().optional(),
+  phone: z.string().max(40).nullable().optional(),
+  address: z.string().max(200).nullable().optional(),
+});
+export type UpdateParticipantDto = z.infer<typeof UpdateParticipantSchema>;
+
 export const RecordFlightSchema = z.object({
   day_id: z.string().uuid(),
   pigeon_name: z.string().min(1).max(80),

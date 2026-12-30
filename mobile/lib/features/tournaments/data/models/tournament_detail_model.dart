@@ -1,3 +1,4 @@
+import '../record_exporter.dart';
 import 'tournament_card_model.dart';
 
 class TournamentDayModel {
@@ -18,7 +19,15 @@ class TournamentDayModel {
       date: json['date']?.toString() ?? '',
     );
   }
+
+  bool get isToday => date == _today();
+  bool get isFuture => date.compareTo(_today()) > 0;
+
+  static String _today() => DateTime.now().toIso8601String().substring(0, 10);
 }
+
+/// One line of a results table. [rank] is null until a pigeon has landed.
+typedef StandingRow = ({ParticipantRowModel participant, int? rank, int totalSeconds, int returnedCount});
 
 class ParticipantRowModel {
   final String id;
@@ -30,6 +39,10 @@ class ParticipantRowModel {
   final String? contactNo;
   final String? phone;
 
+  /// Result per day id, holding only the days with a landing. Null when the
+  /// server is too old to send it.
+  final Map<String, ({int totalSeconds, int returnedCount})>? days;
+
   ParticipantRowModel({
     required this.id,
     required this.name,
@@ -39,6 +52,7 @@ class ParticipantRowModel {
     required this.overallReturnedCount,
     this.contactNo,
     this.phone,
+    this.days,
   });
 
   factory ParticipantRowModel.fromJson(Map<String, dynamic> json) {
@@ -51,15 +65,43 @@ class ParticipantRowModel {
       overallReturnedCount: (json['overall_returned_count'] as num?)?.toInt() ?? 0,
       contactNo: json['contact_no']?.toString(),
       phone: json['phone']?.toString(),
+      days: json['days'] is! List
+          ? null
+          : {
+              for (final d in json['days'] as List)
+                d['day_id'].toString(): (
+                  totalSeconds: (d['total_seconds'] as num).toInt(),
+                  returnedCount: (d['returned_count'] as num).toInt(),
+                ),
+            },
     );
   }
 
-  String get formattedAverage {
-    if (overallAvgSeconds == null || overallAvgSeconds == 0) return '0h 00m';
-    final hours = overallAvgSeconds! ~/ 3600;
-    final minutes = (overallAvgSeconds! % 3600) ~/ 60;
-    return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
-  }
+  String get formattedAverage => formatHours(overallAvgSeconds);
+}
+
+String formatHours(int? seconds) {
+  final total = seconds ?? 0;
+  return '${total ~/ 3600}h ${(total % 3600 ~/ 60).toString().padLeft(2, '0')}m';
+}
+
+/// Results of one day, or of the whole tournament when [dayId] is null: most
+/// flight time first, then those with nothing landed yet.
+List<StandingRow> rankStandings(List<ParticipantRowModel> participants, {String? dayId}) {
+  final results = [
+    for (final p in participants)
+      if (dayId == null || p.days == null)
+        (p: p, total: p.overallAvgSeconds ?? 0, landed: p.overallReturnedCount)
+      else
+        (p: p, total: p.days![dayId]?.totalSeconds ?? 0, landed: p.days![dayId]?.returnedCount ?? 0),
+  ];
+  final landed = results.where((r) => r.landed > 0).toList()..sort((a, b) => b.total.compareTo(a.total));
+  final waiting = results.where((r) => r.landed == 0);
+  return [
+    for (final (i, r) in landed.indexed)
+      (participant: r.p, rank: i + 1, totalSeconds: r.total, returnedCount: r.landed),
+    for (final r in waiting) (participant: r.p, rank: null, totalSeconds: 0, returnedCount: 0),
+  ];
 }
 
 class TournamentDetailModel {
@@ -146,10 +188,14 @@ class TournamentDetailModel {
     );
   }
 
-  String get formattedOverallAverage {
-    if (overallAvgSeconds == null || overallAvgSeconds == 0) return '0h 00m';
-    final hours = overallAvgSeconds! ~/ 3600;
-    final minutes = (overallAvgSeconds! % 3600) ~/ 60;
-    return '${hours}h ${minutes.toString().padLeft(2, '0')}m';
-  }
+  StandingsExportData exportStandings(List<ParticipantRowModel> standings) => StandingsExportData(
+        tournamentTitle: title,
+        organizerName: organizer?.displayName ?? '',
+        rows: [
+          for (final p in standings)
+            (name: p.name, returnedCount: p.overallReturnedCount, totalSeconds: p.overallAvgSeconds),
+        ],
+      );
+
+  String get formattedOverallAverage => formatHours(overallAvgSeconds);
 }

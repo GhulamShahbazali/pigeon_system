@@ -42,7 +42,7 @@ class UserProfileModel {
       username: json['username']?.toString() ?? 'flyer',
       photoUrl: json['photo_url']?.toString(),
       bio: json['bio']?.toString(),
-      city: json['city']?.toString() ?? 'Lahore, PK',
+      city: json['city']?.toString(),
       countryCode: json['country_code']?.toString(),
       followerCount: (stats?['follower_count'] as num?)?.toInt() ?? 0,
       followingCount: (stats?['following_count'] as num?)?.toInt() ?? 0,
@@ -52,6 +52,28 @@ class UserProfileModel {
       isOnline: json['is_online'] == true,
     );
   }
+}
+
+/// The switches on the notification & privacy screen. Someone who never saved
+/// any has the server's defaults: everything on.
+class UserSettings {
+  final Map<String, dynamic> notifications;
+  final Map<String, dynamic> privacy;
+
+  const UserSettings({this.notifications = const {}, this.privacy = const {}});
+
+  factory UserSettings.fromJson(Map<String, dynamic> json) => UserSettings(
+        notifications: (json['notifications'] as Map<String, dynamic>?) ?? const {},
+        privacy: (json['privacy'] as Map<String, dynamic>?) ?? const {},
+      );
+
+  bool notification(String key) => notifications[key] as bool? ?? true;
+  bool get showOnlineStatus => privacy['showOnlineStatus'] as bool? ?? true;
+
+  UserSettings withNotification(String key, bool value) =>
+      UserSettings(notifications: {...notifications, key: value}, privacy: privacy);
+  UserSettings withOnlineStatus(bool value) =>
+      UserSettings(notifications: notifications, privacy: {...privacy, 'showOnlineStatus': value});
 }
 
 class UserRepository {
@@ -75,6 +97,17 @@ class UserRepository {
 
   Future<Result<void>> follow(String id) => _api.post<void>('/users/$id/follow');
   Future<Result<void>> unfollow(String id) => _api.delete<void>('/users/$id/follow');
+
+  Future<Result<UserSettings>> getSettings() => _api.get<UserSettings>(
+        '/me/settings',
+        fromJson: (data) => UserSettings.fromJson(data as Map<String, dynamic>),
+      );
+
+  Future<Result<void>> setNotification(String key, bool value) =>
+      _api.patch<void>('/me/settings/notifications', data: {key: value});
+
+  Future<Result<void>> setOnlineStatus(bool visible) =>
+      _api.patch<void>('/me/settings/privacy', data: {'showOnlineStatus': visible});
 
   /// Upload a profile photo file and get back its absolute public URL.
   /// Reuses the shared media endpoint (`POST /media`); the returned URL is then

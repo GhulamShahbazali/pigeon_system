@@ -2,6 +2,14 @@ import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
 import { NotFoundError } from '../../../shared/errors/common-errors';
 
+/** Posts the SuperAdmin hid, and posts of people whose content is hidden, are for their author only. */
+const visibleTo = (viewerId?: string) => ({
+  OR: [
+    { authorId: viewerId ?? '' },
+    { author: { contentHidden: false }, OR: [{ hiddenUntil: null }, { hiddenUntil: { lt: new Date() } }] },
+  ],
+});
+
 @Injectable()
 export class PrismaPostRepository {
   constructor(private readonly prisma: PrismaService) {}
@@ -31,13 +39,14 @@ export class PrismaPostRepository {
       authorId: { notIn: blocked.length ? blocked : ['00000000-0000-0000-0000-000000000000'] },
       id: { notIn: hidden.map((h) => h.postId).concat('00000000-0000-0000-0000-000000000000') },
       OR: [{ hiddenUntil: null }, { hiddenUntil: { lt: new Date() } }],
+      author: { contentHidden: false },
     };
     if (tab === 'following') {
       where.authorId = { in: follows.map((x) => x.followeeId), notIn: blocked };
     }
     const posts = await this.prisma.post.findMany({
       where,
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ pinnedAt: { sort: 'desc', nulls: 'last' } }, { createdAt: 'desc' }],
       take: limit,
       include: { author: { select: { id: true, displayName: true, username: true, photoUrl: true } } },
     });
@@ -54,7 +63,7 @@ export class PrismaPostRepository {
    *  the profile "Posts" list (own or another user's). */
   async byAuthor(authorId: string, viewerId: string, limit: number) {
     const posts = await this.prisma.post.findMany({
-      where: { authorId, deletedAt: null },
+      where: { authorId, deletedAt: null, ...visibleTo(viewerId) },
       orderBy: { createdAt: 'desc' },
       take: limit,
       include: { author: { select: { id: true, displayName: true, username: true, photoUrl: true } } },
@@ -81,7 +90,7 @@ export class PrismaPostRepository {
     // The post and the viewer's like state are independent lookups — run together.
     const [p, like] = await Promise.all([
       this.prisma.post.findFirst({
-        where: { id, deletedAt: null },
+        where: { id, deletedAt: null, ...visibleTo(viewerId) },
         include: { author: { select: { id: true, displayName: true, username: true, photoUrl: true } } },
       }),
       viewerId

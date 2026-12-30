@@ -24,6 +24,10 @@ model User {
   followerCount     Int                          @default(0) @map("follower_count")
   followingCount    Int                          @default(0) @map("following_count")
   isSuspended       Boolean                      @default(false) @map("is_suspended")
+  // With isSuspended: the end of a suspension; null = blocked, no end.
+  suspendedUntil    DateTime?                    @map("suspended_until")
+  // Their posts, tournaments and records are left out of everyone else's lists.
+  contentHidden     Boolean                      @default(false) @map("content_hidden")
   lastActiveAt      DateTime?                    @map("last_active_at")
   createdAt         DateTime                     @default(now()) @map("created_at")
   updatedAt         DateTime                     @updatedAt @map("updated_at")
@@ -250,6 +254,7 @@ model Post {
   shareCount  Int       @default(0) @map("share_count")
   viewCount   Int       @default(0) @map("view_count")
   hiddenUntil DateTime? @map("hidden_until")
+  pinnedAt    DateTime? @map("pinned_at")
   createdAt   DateTime  @default(now()) @map("created_at")
   updatedAt   DateTime  @updatedAt @map("updated_at")
   deletedAt   DateTime? @map("deleted_at")
@@ -512,6 +517,7 @@ model UserSuspension {
   id             String    @id @default(uuid())
   userId         String    @map("user_id")
   moderatorId    String?   @map("moderator_id")
+  title          String?
   reason         String?
   suspendedUntil DateTime? @map("suspended_until")
   liftedAt       DateTime? @map("lifted_at")
@@ -533,6 +539,66 @@ model AdminActionLog {
   @@index([adminId, createdAt])
   @@index([targetType, targetId])
   @@map("admin_actions")
+}
+
+/// A dialog the SuperAdmin put in front of one person. Open until acked or cancelled.
+model UserNotice {
+  id          String     @id @default(uuid())
+  userId      String     @map("user_id")
+  adminId     String?    @map("admin_id")
+  kind        NoticeKind
+  title       String?
+  body        String?
+  reason      String?
+  // update only: they cannot use the app until they update.
+  strict      Boolean    @default(false)
+  createdAt   DateTime   @default(now()) @map("created_at")
+  ackedAt     DateTime?  @map("acked_at")
+  cancelledAt DateTime?  @map("cancelled_at")
+
+  @@index([userId, createdAt])
+  @@map("user_notices")
+}
+
+/// Private notes about a person. Only admins see them.
+model AdminNote {
+  id        String   @id @default(uuid())
+  userId    String   @map("user_id")
+  adminId   String?  @map("admin_id")
+  text      String
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@index([userId, createdAt])
+  @@map("admin_notes")
+}
+
+/// What the app may do and says, set in the panel. One row (id = 1).
+model AppConfig {
+  id                 Int      @id @default(1)
+  androidLatest      String?  @map("android_latest")
+  androidMin         String?  @map("android_min")
+  iosLatest          String?  @map("ios_latest")
+  iosMin             String?  @map("ios_min")
+  androidStoreUrl    String?  @map("android_store_url")
+  iosStoreUrl        String?  @map("ios_store_url")
+  suggestUpdate      Boolean  @default(false) @map("suggest_update")
+  forceUpdate        Boolean  @default(false) @map("force_update")
+  updateMessage      String?  @map("update_message")
+  maintenance        Boolean  @default(false)
+  maintenanceMessage String?  @map("maintenance_message")
+  noticeOn           Boolean  @default(false) @map("notice_on")
+  noticeText         String?  @map("notice_text")
+  supportWhatsapp    String?  @map("support_whatsapp")
+  privacyUrl         String?  @map("privacy_url")
+  termsUrl           String?  @map("terms_url")
+  allowPosting       Boolean  @default(true) @map("allow_posting")
+  allowChat          Boolean  @default(true) @map("allow_chat")
+  allowTournaments   Boolean  @default(true) @map("allow_tournaments")
+  allowGoLive        Boolean  @default(true) @map("allow_go_live")
+  allowSignups       Boolean  @default(true) @map("allow_signups")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  @@map("app_config")
 }
 
 model BotConfig {
@@ -640,4 +706,18 @@ enum AdminActionType {
   delete
   suspend
   unsuspend
+  warn
+  notify
+  ask_update
+  sign_out
+  pin
+  unpin
+  show
+  settings
+}
+
+enum NoticeKind {
+  warning
+  message
+  update
 }

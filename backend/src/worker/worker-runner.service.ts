@@ -84,7 +84,10 @@ export class WorkerRunner implements OnModuleInit, OnModuleDestroy {
       { connection: this.redis.duplicate(), concurrency },
     );
     worker.on('failed', (job, err) =>
-      this.logger.error(`[${queue}] job ${job?.id} failed: ${err.message}`),
+      this.logger.error(
+        `[${queue}] job ${job?.id} failed (attempt ${job?.attemptsMade}): ${err.message}`,
+        err.stack,
+      ),
     );
     this.workers.push(worker);
   }

@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../data/chat_repository.dart';
+import '../../../../core/localization/app_strings.dart';
 
 /// A single pending message request. Pops `true` when accepted, `false` when
 /// declined, so the requests list can refresh.
@@ -28,6 +29,8 @@ class RequestDetailScreen extends StatefulWidget {
 }
 
 class _RequestDetailScreenState extends State<RequestDetailScreen> {
+  AppStrings get s => AppStrings.current;
+
   final ChatRepository _repo = sl<ChatRepository>();
   bool _busy = false;
 
@@ -40,7 +43,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     if (res.isSuccess) {
       Navigator.of(context).pop(true);
     } else {
-      _snack((res as dynamic).message ?? 'Could not accept the request');
+      _snack((res as dynamic).message ?? s.requestNotAccepted);
     }
   }
 
@@ -53,7 +56,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
     if (res.isSuccess) {
       Navigator.of(context).pop(false);
     } else {
-      _snack((res as dynamic).message ?? 'Could not delete the request');
+      _snack((res as dynamic).message ?? s.requestNotDeleted);
     }
   }
 
@@ -62,6 +65,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.chatBg,
       appBar: AppBar(
@@ -85,7 +89,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(widget.senderName, style: AppTextStyles.bodyBold),
-                Text('Message request',
+                Text(s.messageRequest,
                     style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontSize: 11)),
               ],
             ),
@@ -129,7 +133,7 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'They can send more only after you accept',
+                        s.requestLimitHint,
                         style: AppTextStyles.captionBold.copyWith(color: AppColors.brand),
                       ),
                     ),
@@ -146,14 +150,14 @@ class _RequestDetailScreenState extends State<RequestDetailScreen> {
               child: Column(
                 children: [
                   AppButton(
-                    text: 'Accept',
+                    text: s.accept,
                     isFullWidth: true,
                     isLoading: _busy,
                     onPressed: _accept,
                   ),
                   const SizedBox(height: 8),
                   AppButton(
-                    text: 'Delete request',
+                    text: s.deleteRequest,
                     icon: Icons.delete_outline_rounded,
                     variant: AppButtonVariant.soft,
                     isFullWidth: true,

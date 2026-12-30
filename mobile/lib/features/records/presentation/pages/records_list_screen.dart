@@ -254,7 +254,7 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
               Navigator.of(context).push(
                 MaterialPageRoute(
                     builder: (ctx) =>
-                        LiveRecordScreen(isOwner: true, loftName: 'My Live Record')),
+                        LiveRecordScreen(recordId: liveRecord.id, isOwner: true)),
               );
             },
             child: Container(
@@ -311,7 +311,7 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
               } else {
                 Navigator.of(context).push(
                   MaterialPageRoute(
-                      builder: (ctx) => PrivateRecordDetailScreen(date: r.recordDate)),
+                      builder: (ctx) => PrivateRecordDetailScreen(recordId: r.id)),
                 );
               }
             },
@@ -354,7 +354,7 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
               MaterialPageRoute(
                 builder: (ctx) => LiveRecordScreen(
                   recordId: flyer.id,
-                  loftName: "$name's loft",
+                  loftName: s.loftOf(name),
                   isOwner: false,
                 ),
               ),

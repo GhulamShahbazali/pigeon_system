@@ -1,147 +1,70 @@
 'use client';
 
-import { useState } from 'react';
-import { useApi } from '@/lib/bots';
-import { Users, type AdminUser } from '@/lib/users';
+import { useCallback, useEffect, useState } from 'react';
+import Link from 'next/link';
+import { Avatar, Chips, Kind, Pager, SearchBox, UserState } from '@/components/ui';
+import type { Page } from '@/lib/api';
+import { fmtAgo, fmtCount, fmtDate } from '@/lib/format';
+import { Users, type AdminUser, type UserFilter } from '@/lib/users';
 
-const PAGE = 100;
-
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-function initial(u: AdminUser): string {
-  return (u.display_name || u.username || '?').trim().charAt(0).toUpperCase();
-}
+const LIMIT = 50;
+const FILTERS: { value: UserFilter; label: string }[] = [
+  { value: 'people', label: 'People' },
+  { value: 'bots', label: 'Bots' },
+  { value: 'suspended', label: 'Suspended or blocked' },
+  { value: 'all', label: 'Everyone' },
+];
 
 export default function UsersPage() {
+  const [filter, setFilter] = useState<UserFilter>('people');
   const [q, setQ] = useState('');
-  const [query, setQuery] = useState('');
-  const { data, error, loading, reload } = useApi<AdminUser[]>(() => Users.list(query, 0, PAGE), [query]);
-  const [busy, setBusy] = useState<string | null>(null);
+  const [offset, setOffset] = useState(0);
+  const [page, setPage] = useState<Page<AdminUser, UserFilter> | null>(null);
+  const [error, setError] = useState<string | null>(null);
 
-  async function toggle(u: AdminUser) {
-    setBusy(u.id);
+  const load = useCallback(async () => {
     try {
-      if (u.is_suspended) await Users.unsuspend(u.id);
-      else await Users.suspend(u.id);
-      await reload();
-    } finally {
-      setBusy(null);
+      setPage(await Users.list(filter, q, offset, LIMIT));
+      setError(null);
+    } catch (e: any) {
+      setError(e?.message ?? 'Could not load the users');
     }
-  }
-
-  const rows = data ?? [];
+  }, [filter, q, offset]);
+  useEffect(() => void load(), [load]);
+  useEffect(() => setOffset(0), [filter, q]);
 
   return (
     <>
       <div className="pagehead">
         <div>
           <h1>Users</h1>
-          <p>Search accounts and suspend or restore access.</p>
+          <p>Open anyone to see everything they did and act on it.</p>
         </div>
+        <SearchBox placeholder="Search name, username or email" onSearch={setQ} />
       </div>
-
-      <form
-        className="card"
-        style={{ marginBottom: 18, display: 'flex', gap: 10 }}
-        onSubmit={(e) => {
-          e.preventDefault();
-          setQuery(q.trim());
-        }}
-      >
-        <input
-          className="field"
-          placeholder="Search by name or username…"
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <button className="btn" type="submit">Search</button>
-        {query && (
-          <button
-            className="btn ghost"
-            type="button"
-            onClick={() => {
-              setQ('');
-              setQuery('');
-            }}
-          >
-            Clear
-          </button>
-        )}
-      </form>
-
-      {error && <div className="err">⚠ {error} — if this is 401/403, sign out and log in again.</div>}
-
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>User</th>
-                <th>Email</th>
-                <th>Joined</th>
-                <th>Status</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((u) => (
-                <tr key={u.id}>
-                  <td>
-                    <div className="who">
-                      <div
-                        className="ava"
-                        style={{ display: 'flex', alignItems: 'center', justifyContent: 'center', fontWeight: 800, color: 'var(--brand-ink)' }}
-                      >
-                        {initial(u)}
-                      </div>
-                      <div>
-                        <b>{u.display_name || 'Unnamed'}</b>
-                        <span>@{u.username || '—'}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="muted">{u.email ?? '—'}</td>
-                  <td className="muted num">{fmtDate(u.created_at)}</td>
-                  <td>
-                    {u.is_suspended ? (
-                      <span className="pill off">Suspended</span>
-                    ) : (
-                      <span className="pill on"><i />Active</span>
-                    )}
-                  </td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button
-                      className={`btn sm ${u.is_suspended ? '' : 'ghost'}`}
-                      disabled={busy === u.id}
-                      onClick={() => toggle(u)}
-                    >
-                      {busy === u.id ? '…' : u.is_suspended ? 'Unsuspend' : 'Suspend'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={5} className="muted" style={{ textAlign: 'center', padding: 28 }}>
-                    {query ? `No users match “${query}”.` : 'No users yet.'}
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      <Chips items={FILTERS.map((f) => ({ ...f, count: page?.meta.counts[f.value] }))} value={filter} onChange={setFilter} />
+      {error && <div className="err" style={{ marginTop: 14 }}>{error}</div>}
+      {!page && !error && <p className="muted" style={{ marginTop: 18 }}>Loading…</p>}
+      {page && (
+        <div className="panel" style={{ marginTop: 16 }}>
+          {page.data.map((u) => (
+            <Link key={u.id} href={`/users/${u.id}`} className="userrow">
+              <Avatar name={u.display_name} url={u.photo_url} />
+              <div className="who2">
+                <b>{u.display_name}</b>
+                <span>@{u.username}{u.city ? `, ${u.city}` : ''}</span>
+              </div>
+              <span className="muted wide">{u.email ?? ''}</span>
+              <span className="muted wide num">{fmtCount(u.follower_count)} followers</span>
+              <span className="muted mid">{u.is_bot ? `Joined ${fmtDate(u.created_at)}` : `Seen ${fmtAgo(u.last_active_at)}`}</span>
+              <span className="mid"><Kind bot={u.is_bot} /></span>
+              <UserState user={u} />
+            </Link>
+          ))}
+          {page.data.length === 0 && <p className="empty">{q ? `Nobody matches "${q}".` : 'Nobody here.'}</p>}
         </div>
       )}
-      {rows.length === PAGE && (
-        <p className="muted" style={{ marginTop: 12 }}>
-          Showing the first {PAGE}. Refine the search to narrow results.
-        </p>
-      )}
+      {page && <Pager offset={offset} limit={LIMIT} total={page.meta.total} onMove={setOffset} />}
     </>
   );
 }

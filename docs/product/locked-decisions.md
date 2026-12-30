@@ -2,7 +2,7 @@
 
 > **This file is law.** Every product/feature behaviour is decided here. If code or a technical doc disagrees with this file, **this file wins** for product intent.
 > Legend: ✅ **Locked** · 🟡 **Draft** (agreed in concept, wording may refine) · ❓ **Open** (tracked in [`open-questions.md`](open-questions.md))
-> **Last updated:** 2026-10-03 · **Version:** 1.0
+> **Last updated:** 2026-12-30 · **Version:** 1.1
 
 ---
 
@@ -19,7 +19,7 @@
 | G7 | Default language | ❓ device locale vs English | ❓ |
 | G8 | Global elevated role | **SuperAdmin** only (web panel). No other global roles. | ✅ |
 | G9 | Deletion policy | **Soft-delete / hide** content; never hard-delete rows referenced by other records | 🟡 |
-| G10 | Monetization | **Not in MVP** — no payments/premium/ads | 🟡 |
+| G10 | Monetization | No payments/premium. **Ads requested by the lead 2026-12-30** — controlled from the admin panel, built last | 🟡 |
 | G11 | Landing screen | **Home** — a dashboard shown first after sign-in | ✅ |
 | G12 | Bottom navigation | **Home · Tournaments · ＋ (create) · Records · Profile** | ✅ |
 | G13 | Home contents | **Live now** strip · **featured tournament(s)** · **posts feed** (the posts feed lives inside Home — no separate Posts tab) | ✅ |
@@ -36,7 +36,8 @@
 | A2b | Apple sign-in | Offered on **iOS** (optional — confirm) | ❓ |
 | A3 | Profile fields | name + image pre-filled from Google; username, language — **exact set pending** | 🟡 |
 | A4 | Admin login | Separate credentials in the **web panel** (not the app) | 🟡 |
-| A5 | Account blocking | SuperAdmin can **block** a user (blocks login + hides their content) | ✅ |
+| A5 | Account blocking | SuperAdmin can **block** a user (no end; the app is closed to them + their content is hidden) or **suspend** for a time (opens again by itself; hiding their content is the admin's choice) | ✅ |
+| A6 | Warnings | SuperAdmin can **warn** a user; the app shows it as a dialog they must accept ("I understand"), and the time is saved | ✅ |
 
 > **Auth method locked:** Google sign-in. Apple-on-iOS (A2b) still open. First-time users complete a short profile setup; returning users skip it.
 
@@ -192,6 +193,12 @@ Card shows: title, schedule summary, **overall total average**, like/view counts
 | AD6 | Tournaments | view / create / edit / delete any tournament | ✅ |
 | AD7 | Users | **block** users, fetch full user detail | ✅ |
 | AD8 | Records | ❓ can admin view private personal records? | ❓ |
+| AD10 | User actions | warn · notify · ask to update · sign out everywhere · suspend · block · delete (soft) · edit profile · private notes. Never on a SuperAdmin account | ✅ |
+| AD11 | App control | newest and oldest allowed version, update dialog (optional or forced), maintenance, features on/off, links, notice | ✅ |
+| AD12 | Tournaments override | SuperAdmin may also change the schedule and any landing time (T15 lock is for owners); every change is recorded | ✅ |
+| AD13 | Illegal activity | betting, threats, drugs/weapons and spam are caught by rules, hidden first, then decided by the SuperAdmin | ✅ |
+| AD14 | Private chat | never shown to the admin; only a reported message | ✅ |
+| AD15 | Screens | the panel works on desktop, tablet and phone | ✅ |
 | AD9 | Admin roles | single SuperAdmin vs multiple admin tiers | ❓ |
 
 ---
@@ -227,8 +234,9 @@ Card shows: title, schedule summary, **overall total average**, like/view counts
 
 ## Change log
 
+- **v1.1 (2026-12-30):** Admin panel scope from the lead: A5 split into block and suspend, A6 warnings, AD10–AD15, G10 ads requested. Details in [`admin-panel.md`](admin-panel.md).
 - **v1.0 (2026-10-03):** Initial product decisions captured from the lead's spec — Tournaments, Posts, Personal Records, Settings, Admin panel. Items marked ❓ moved to `open-questions.md`.
 
 ---
 
-*locked-decisions.md · Version 1.0 · 2026-10-03*
+*locked-decisions.md · Version 1.1 · 2026-12-30*

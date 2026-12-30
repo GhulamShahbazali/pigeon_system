@@ -2,6 +2,7 @@ import { Injectable, Logger } from '@nestjs/common';
 import { Job } from 'bullmq';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { PushService } from '../../shared/push/push.service';
+import { allowsPush } from './push-preferences';
 
 const TITLES: Record<string, string> = {
   tournament_created: 'New tournament',
@@ -53,7 +54,7 @@ export class PushSendProcessor {
     const prefs = await this.prisma.userNotificationPreferences.findUnique({
       where: { userId: n.recipientId },
     });
-    if (prefs && !prefs.pushEnabled) return;
+    if (!allowsPush(n.type, prefs)) return;
 
     const devices = await this.prisma.userDevice.findMany({
       where: { userId: n.recipientId, fcmToken: { not: null } },
@@ -62,8 +63,9 @@ export class PushSendProcessor {
     const tokens = devices.map((d) => d.fcmToken!).filter(Boolean);
     if (tokens.length === 0) return;
 
-    const title = TITLES[n.type] ?? 'PigeonFly';
-    const body = await this.buildBody(n);
+    const own = n.type === 'admin_message' ? (n.data as { title?: string; body?: string } | null) : null;
+    const title = own?.title ?? TITLES[n.type] ?? 'PigeonFly';
+    const body = own?.body ?? (await this.buildBody(n));
 
     this.logger.log(`Dispatching push [${title}] "${body}" to ${tokens.length} device(s)`);
     await this.push.send(tokens, title, body, {

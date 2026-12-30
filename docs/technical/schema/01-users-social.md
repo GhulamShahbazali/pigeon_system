@@ -29,6 +29,8 @@
 | `follower_count` | integer | Yes | denormalized, default 0 |
 | `following_count` | integer | Yes | denormalized, default 0 |
 | `is_suspended` | boolean | Yes | default false (see §9) |
+| `suspended_until` | timestamp | No | null while suspended = blocked, no end |
+| `content_hidden` | boolean | Yes | default false; their posts, tournaments and live records are left out for others |
 | `last_active_at` | timestamp | No | presence fallback / last-seen (written on offline flip) |
 | `created_at` | timestamp | Yes | |
 | `updated_at` | timestamp | Yes | |

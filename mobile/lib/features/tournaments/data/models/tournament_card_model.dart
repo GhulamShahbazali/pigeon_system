@@ -1,3 +1,5 @@
+import '../../../../core/localization/app_strings.dart';
+
 class TournamentOrganizerModel {
   final String id;
   final String displayName;
@@ -123,6 +125,8 @@ class TournamentCardModel {
 
   bool get isLive => phase == TournamentPhase.live;
 
-  String get scheduleDisplay => scheduleType == 'alternate_days' ? 'Alternate' : 'Every day';
-  String get daysDisplay => '$numDays ${numDays == 1 ? 'day' : 'days'}';
+  String get scheduleDisplay => scheduleType == 'alternate_days'
+      ? AppStrings.current.alternateDays
+      : AppStrings.current.everyDay;
+  String get daysDisplay => AppStrings.current.daysCount(numDays);
 }

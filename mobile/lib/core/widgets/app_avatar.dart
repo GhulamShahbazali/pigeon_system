@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../config/env/app_env.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_shadows.dart';
+import '../../core/logging/app_logger.dart';
 
 class AppAvatar extends StatelessWidget {
   final String text;
@@ -46,7 +47,10 @@ class AppAvatar extends StatelessWidget {
               // circle is never blank.
               loadingBuilder: (context, child, progress) =>
                   progress == null ? child : _initial(),
-              errorBuilder: (context, _, __) => _initial(),
+              errorBuilder: (context, e, __) {
+                AppLogger.image(resolvedUrl, e);
+                return _initial();
+              },
             )
           : _initial(),
     );

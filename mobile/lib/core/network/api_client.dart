@@ -3,10 +3,16 @@ import 'package:dio/dio.dart';
 import '../../config/env/app_env.dart';
 import '../local_storage/secure_storage_service.dart';
 import '../result/result.dart';
+import '../../core/localization/app_strings.dart';
+import '../logging/api_log_interceptor.dart';
+import '../logging/app_logger.dart';
 
 class ApiClient {
   late final Dio _dio;
   final SecureStorageService _storage;
+
+  /// The server refused the account itself: suspended, blocked or signed out.
+  void Function()? onAccountRefused;
 
   ApiClient({required SecureStorageService storage, Dio? dio})
       : _storage = storage {
@@ -34,11 +40,9 @@ class ApiClient {
           }
           return handler.next(options);
         },
-        onError: (DioException e, handler) {
-          return handler.next(e);
-        },
       ),
     );
+    _dio.interceptors.add(ApiLogInterceptor());
   }
 
   Future<Result<T>> get<T>(
@@ -58,8 +62,8 @@ class ApiClient {
         } catch (_) {}
       }
       return _handleError<T>(e);
-    } catch (e) {
-      return FailureResult(message: e.toString());
+    } catch (e, stack) {
+      return _unreadable<T>('GET', path, e, stack);
     }
   }
 
@@ -81,8 +85,8 @@ class ApiClient {
         } catch (_) {}
       }
       return _handleError<T>(e);
-    } catch (e) {
-      return FailureResult(message: e.toString());
+    } catch (e, stack) {
+      return _unreadable<T>('POST', path, e, stack);
     }
   }
 
@@ -108,8 +112,8 @@ class ApiClient {
       return _handleResponse<T>(response, fromJson);
     } on DioException catch (e) {
       return _handleError<T>(e);
-    } catch (e) {
-      return FailureResult(message: e.toString());
+    } catch (e, stack) {
+      return _unreadable<T>('POST', path, e, stack);
     }
   }
 
@@ -144,8 +148,8 @@ class ApiClient {
         } catch (_) {}
       }
       return _handleError<T>(e);
-    } catch (e) {
-      return FailureResult(message: e.toString());
+    } catch (e, stack) {
+      return _unreadable<T>('PATCH', path, e, stack);
     }
   }
 
@@ -160,8 +164,8 @@ class ApiClient {
       return _handleResponse<T>(response, fromJson);
     } on DioException catch (e) {
       return _handleError<T>(e);
-    } catch (e) {
-      return FailureResult(message: e.toString());
+    } catch (e, stack) {
+      return _unreadable<T>('DELETE', path, e, stack);
     }
   }
 
@@ -181,21 +185,32 @@ class ApiClient {
     return Success(body as T);
   }
 
+  /// The server answered, but not in the shape the app expects (or, for an
+  /// upload, the file could not be read).
+  Result<T> _unreadable<T>(String method, String path, Object e, StackTrace stack) {
+    AppLogger.error('DATA', '$method $path · could not read the data', e, stack);
+    return FailureResult(message: AppStrings.current.errorGeneric);
+  }
+
   Result<T> _handleError<T>(DioException e) {
-    String message = 'Something went wrong';
+    final s = AppStrings.current;
+    String message = s.errorGeneric;
     String? code;
 
     if (e.response != null && e.response?.data is Map<String, dynamic>) {
       final err = e.response!.data['error'];
       if (err is Map<String, dynamic>) {
-        message = err['message']?.toString() ?? message;
         code = err['code']?.toString();
+        message = s.serverError(code, err['message']?.toString() ?? message);
+        final path = e.requestOptions.path;
+        final own = path.startsWith('/app/') || path.startsWith('/auth/');
+        if (!own && (code == 'account_suspended' || e.response!.statusCode == 401)) onAccountRefused?.call();
       }
     } else if (e.type == DioExceptionType.connectionTimeout ||
         e.type == DioExceptionType.receiveTimeout) {
-      message = 'Connection timed out. Please check your internet.';
+      message = s.errorTimeout;
     } else if (e.type == DioExceptionType.connectionError) {
-      message = 'Cannot connect to backend server.';
+      message = s.errorNoConnection;
     }
 
     return FailureResult<T>(

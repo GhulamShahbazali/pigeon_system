@@ -1,10 +1,12 @@
 import './globals.css';
-import type { Metadata } from 'next';
+import type { Metadata, Viewport } from 'next';
 
 export const metadata: Metadata = {
   title: 'PigeonFly Admin',
-  description: 'PigeonFly admin panel — bots/liveness + moderation',
+  description: 'PigeonFly admin panel — people, posts, tournaments, bots and app control',
 };
+
+export const viewport: Viewport = { width: 'device-width', initialScale: 1 };
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (

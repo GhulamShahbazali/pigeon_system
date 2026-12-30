@@ -18,7 +18,7 @@ export default function Login() {
     setError(null);
     try {
       await login(username.trim(), password);
-      router.replace('/bots');
+      router.replace('/users');
     } catch (err: any) {
       setError(err?.message ?? 'Login failed');
     } finally {

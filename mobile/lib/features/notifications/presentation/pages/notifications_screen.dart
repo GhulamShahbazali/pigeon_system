@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../data/notifications_repository.dart';
+import '../../data/unread_badges.dart';
 
 class NotificationsScreen extends StatefulWidget {
   const NotificationsScreen({super.key});
@@ -35,6 +37,7 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Future<void> _markAll() async {
     final res = await _repo.markAllRead();
+    sl<UnreadBadges>().refreshNotifications();
     if (!mounted) return;
     if (res.isSuccess) _load();
   }
@@ -59,9 +62,12 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
             pigeonName: n.pigeonName,
             landingTime: n.landingTime,
             contactNo: n.contactNo,
+            ownTitle: n.ownTitle,
+            ownBody: n.ownBody,
           ));
     }
     await _repo.markRead(n.id);
+    sl<UnreadBadges>().refreshNotifications();
   }
 
   @override
@@ -132,7 +138,11 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
 
   Widget _tile(NotificationModel n, AppStrings s) {
     return InkWell(
-      onTap: () => _markOne(n),
+      onTap: () {
+        _markOne(n);
+        final route = n.route;
+        if (route != null) context.push(route);
+      },
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         decoration: BoxDecoration(
@@ -154,6 +164,10 @@ class _NotificationsScreenState extends State<NotificationsScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(n.localizedTitle(s), style: AppTextStyles.body.copyWith(color: AppColors.ink)),
+                  if (n.ownBody != null) ...[
+                    const SizedBox(height: 2),
+                    Text(n.ownBody!, style: AppTextStyles.caption),
+                  ],
                   if (n.detailLine != null) ...[
                     const SizedBox(height: 2),
                     Row(

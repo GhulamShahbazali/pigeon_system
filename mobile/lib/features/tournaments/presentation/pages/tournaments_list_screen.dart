@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../app/bloc/navigation_bloc.dart';
+import '../../../../app/bloc/navigation_state.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -18,13 +21,11 @@ class TournamentsListScreen extends StatefulWidget {
 }
 
 class _TournamentsListScreenState extends State<TournamentsListScreen> {
-  // Filters: All · Upcoming (coming soon) · Ongoing (live/running) · Past (finished).
-  static const List<({String label, String tab})> _segments = [
-    (label: 'All', tab: 'all'),
-    (label: 'Upcoming', tab: 'upcoming'),
-    (label: 'Ongoing', tab: 'ongoing'),
-    (label: 'Past', tab: 'past'),
-  ];
+  // Everything · followed (or by someone followed) · coming soon · running · finished.
+  static const _segments = ['all', 'following', 'upcoming', 'ongoing', 'past'];
+
+  /// This screen's place in the bottom bar.
+  static const _navIndex = 1;
   int _selectedSegment = 0;
   bool _isLoading = true;
   bool _refreshing = false;
@@ -40,7 +41,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
     _fetchTournaments();
   }
 
-  String get _currentTab => _segments[_selectedSegment].tab;
+  String get _currentTab => _segments[_selectedSegment];
 
   Future<void> _fetchTournaments() async {
     final tab = _currentTab;
@@ -85,6 +86,8 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
 
   String _segLabel(String tab, AppStrings s) {
     switch (tab) {
+      case 'following':
+        return s.followedTab;
       case 'upcoming':
         return s.tabUpcoming;
       case 'ongoing':
@@ -96,10 +99,26 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
     }
   }
 
+  Future<void> _openTournament(String id) async {
+    final deleted = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: id)),
+    );
+    if (!mounted) return;
+    if (deleted == true) {
+      setState(() => _tournaments = _tournaments.where((t) => t.id != id).toList());
+    } else if (_currentTab == 'following') {
+      _fetchTournaments(); // it may just have been unfollowed
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
-    return Scaffold(
+    return BlocListener<NavigationBloc, NavigationState>(
+      // Something may have been followed or created on another tab meanwhile.
+      listenWhen: (prev, curr) => curr.selectedIndex == _navIndex && prev.selectedIndex != _navIndex,
+      listener: (_, __) => _fetchTournaments(),
+      child: Scaffold(
       backgroundColor: AppColors.bg,
       appBar: AppBar(
         title: Text(
@@ -124,7 +143,6 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
       ),
       body: Column(
         children: [
-          // Segment control: Ongoing / Past
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
             color: AppColors.card,
@@ -135,25 +153,35 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: AppColors.line),
               ),
-              child: Row(
-                children: [
-                  for (int i = 0; i < _segments.length; i++)
-                    _SegmentItem(
-                      title: _segLabel(_segments[i].tab, s),
-                      isSelected: _selectedSegment == i,
-                      onTap: () {
-                        if (_selectedSegment != i) {
-                          setState(() {
-                            _selectedSegment = i;
-                            _isLoading = true;
-                            _tournaments = [];
-                            _errorMessage = null;
-                          });
-                          _fetchTournaments();
-                        }
-                      },
+              // Each tab is as wide as its word; long languages scroll sideways.
+              child: LayoutBuilder(
+                builder: (context, box) => SingleChildScrollView(
+                  scrollDirection: Axis.horizontal,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minWidth: box.maxWidth),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        for (int i = 0; i < _segments.length; i++)
+                          _SegmentItem(
+                            title: _segLabel(_segments[i], s),
+                            isSelected: _selectedSegment == i,
+                            onTap: () {
+                              if (_selectedSegment != i) {
+                                setState(() {
+                                  _selectedSegment = i;
+                                  _isLoading = true;
+                                  _tournaments = [];
+                                  _errorMessage = null;
+                                });
+                                _fetchTournaments();
+                              }
+                            },
+                          ),
+                      ],
                     ),
-                ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -167,6 +195,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
             child: _buildBody(s),
           ),
         ],
+      ),
       ),
     );
   }
@@ -208,19 +237,19 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
               const Icon(Icons.emoji_events_outlined, color: AppColors.muted, size: 54),
               const SizedBox(height: 12),
               Text(
-                _currentTab == 'upcoming'
-                    ? s.noUpcomingTournaments
-                    : _currentTab == 'ongoing'
-                        ? s.noOngoingTournaments
-                        : _currentTab == 'past'
-                            ? s.noPastTournaments
-                            : s.noTournaments,
+                switch (_currentTab) {
+                  'following' => s.noFollowedTournaments,
+                  'upcoming' => s.noUpcomingTournaments,
+                  'ongoing' => s.noOngoingTournaments,
+                  'past' => s.noPastTournaments,
+                  _ => s.noTournaments,
+                },
                 style: AppTextStyles.cardTitle,
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 8),
               Text(
-                s.tournamentsHint,
+                _currentTab == 'following' ? s.followedTournamentsHint : s.tournamentsHint,
                 style: AppTextStyles.caption,
                 textAlign: TextAlign.center,
               ),
@@ -248,6 +277,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
             views: item.viewCount.toString(),
             phase: item.phase,
             avatarUrl: item.organizer?.photoUrl,
+            coverUrl: item.coverUrl,
             coverGradient: index % 2 == 0 ? AppColors.duskMesh : AppColors.heroMeshSky,
             onOrganizerTap: () {
               final oid = item.organizer?.id;
@@ -255,15 +285,7 @@ class _TournamentsListScreenState extends State<TournamentsListScreen> {
                 context.push('/user/$oid?name=${Uri.encodeComponent(item.organizer?.displayName ?? '')}');
               }
             },
-            onTap: () {
-              Navigator.of(context).push(
-                MaterialPageRoute(
-                  builder: (ctx) => TournamentDetailScreen(
-                    tournamentId: item.id,
-                  ),
-                ),
-              );
-            },
+            onTap: () => _openTournament(item.id),
           );
         },
       ),
@@ -284,22 +306,20 @@ class _SegmentItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Expanded(
-      child: GestureDetector(
-        onTap: onTap,
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: isSelected ? AppColors.card : Colors.transparent,
-            borderRadius: BorderRadius.circular(8),
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            title,
-            style: AppTextStyles.caption.copyWith(
-              color: isSelected ? AppColors.brand : AppColors.muted,
-              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            ),
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        decoration: BoxDecoration(
+          color: isSelected ? AppColors.card : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Text(
+          title,
+          style: AppTextStyles.caption.copyWith(
+            color: isSelected ? AppColors.brand : AppColors.muted,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
       ),

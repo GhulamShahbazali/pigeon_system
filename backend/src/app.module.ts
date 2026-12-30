@@ -28,6 +28,8 @@ import { MessagesModule } from './modules/messages/messages.module';
 import { ModerationModule } from './modules/moderation/moderation.module';
 import { DiscoveryModule } from './modules/discovery/discovery.module';
 import { BotsModule } from './modules/bots/bots.module';
+import { AppControlModule } from './modules/app-control/app-control.module';
+import { FeatureGuard } from './modules/app-control/feature.guard';
 import { MediaModule } from './modules/media/media.module';
 import { WorkerRunner } from './worker/worker-runner.service';
 
@@ -57,11 +59,13 @@ import { WorkerRunner } from './worker/worker-runner.service';
     DiscoveryModule,
     BotsModule,
     MediaModule,
+    AppControlModule,
   ],
   providers: [
     // Rate limit first (cheap, protects everything behind it), then auth.
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_GUARD, useClass: AuthGuard },
+    { provide: APP_GUARD, useClass: FeatureGuard },
     { provide: APP_FILTER, useClass: DomainExceptionFilter },
     { provide: APP_INTERCEPTOR, useClass: ResponseEnvelopeInterceptor },
     WorkerRunner,

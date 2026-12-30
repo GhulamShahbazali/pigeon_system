@@ -38,11 +38,24 @@ export class ApiError extends Error {
   }
 }
 
-/** Thin fetch wrapper: attaches the superadmin Bearer token, unwraps `{ data }`. */
-export async function apiFetch<T = any>(
-  path: string,
-  init: RequestInit = {},
-): Promise<T> {
+/** Photos uploaded in the app are stored as `/uploads/…` on the server. */
+export function mediaSrc(url: string | null | undefined): string | null {
+  if (!url) return null;
+  const i = url.indexOf('/uploads/');
+  return i >= 0 ? BASE.replace(/\/v1\/?$/, '') + url.slice(i) : url;
+}
+
+/** One sentence for a person: the reason for the first wrong field, else the message. */
+function errorText(err: any, fallback: string): string {
+  const fields = err?.details?.fields as Record<string, string> | undefined;
+  const first = fields && Object.entries(fields)[0];
+  if (!first) return err?.message ?? fallback;
+  const name = first[0].replace(/_/g, ' ');
+  return err.code === 'invalid_request' ? `${name[0].toUpperCase()}${name.slice(1)}: ${first[1]}` : err.message;
+}
+
+/** Thin fetch wrapper: attaches the superadmin Bearer token, returns the whole answer. */
+async function send(path: string, init: RequestInit = {}): Promise<any> {
   const res = await fetch(BASE + path, {
     ...init,
     headers: {
@@ -51,6 +64,8 @@ export async function apiFetch<T = any>(
       ...(init.headers ?? {}),
     },
     cache: 'no-store',
+  }).catch(() => {
+    throw new ApiError(0, 'offline', 'The server did not answer. It may be waking up, try again in a minute.');
   });
   let body: any = null;
   try {
@@ -60,10 +75,21 @@ export async function apiFetch<T = any>(
   }
   if (!res.ok) {
     const err = body?.error ?? {};
-    throw new ApiError(res.status, err.code ?? 'error', err.message ?? res.statusText);
+    throw new ApiError(res.status, err.code ?? 'error', errorText(err, res.statusText));
   }
+  return body;
+}
+
+export async function apiFetch<T = any>(path: string, init: RequestInit = {}): Promise<T> {
+  const body = await send(path, init);
   // Endpoints return either { data } or a bare object (overview).
   return (body && 'data' in body ? body.data : body) as T;
+}
+
+/** One page of a list, with how many there are in each filter. */
+export interface Page<T, F extends string> {
+  data: T[];
+  meta: { offset: number; limit: number; total: number; counts: Record<F, number> };
 }
 
 export const api = {
@@ -71,7 +97,9 @@ export const api = {
   patch: <T>(p: string, b: unknown) => apiFetch<T>(p, { method: 'PATCH', body: JSON.stringify(b) }),
   post: <T>(p: string, b?: unknown) =>
     apiFetch<T>(p, { method: 'POST', body: b ? JSON.stringify(b) : undefined }),
-  del: <T>(p: string) => apiFetch<T>(p, { method: 'DELETE' }),
+  del: <T>(p: string, b?: unknown) =>
+    apiFetch<T>(p, { method: 'DELETE', body: b ? JSON.stringify(b) : undefined }),
+  page: <T, F extends string>(p: string): Promise<Page<T, F>> => send(p),
 };
 
 /** Staff login — username + password → stores the returned session token. */

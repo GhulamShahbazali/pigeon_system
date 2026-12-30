@@ -9,6 +9,7 @@ export interface UserRecord {
   languageCode: string;
   role: string;
   isSuspended: boolean;
+  suspendedUntil: Date | null;
   followerCount: number;
   followingCount: number;
   createdAt: Date;
@@ -35,6 +36,8 @@ export interface NewUserInput {
 
 export interface IAuthRepository {
   findByProvider(provider: string, providerId: string): Promise<UserRecord | null>;
+  /** Whether this sign-in belonged to an account that was deleted. */
+  isDeleted(provider: string, providerId: string): Promise<boolean>;
   findById(id: string): Promise<UserRecord | null>;
   usernameTaken(username: string): Promise<boolean>;
   createUserWithDefaults(input: NewUserInput, device: DeviceInput): Promise<UserRecord>;

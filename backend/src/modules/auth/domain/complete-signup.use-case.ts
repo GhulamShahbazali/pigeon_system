@@ -1,7 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { AUTH_REPOSITORY, DeviceInput, IAuthRepository, UserRecord } from './auth.repository';
 import { JwtService } from '../../../shared/auth/jwt.service';
-import { RedisService } from '../../../shared/redis/redis.service';
+import { SessionsService } from '../../../shared/auth/sessions.service';
 import { Err, Ok, Result } from '../../../shared/result/result';
 import { ConflictError, UnauthenticatedError } from '../../../shared/errors/common-errors';
 
@@ -26,7 +26,7 @@ export class CompleteSignupUseCase {
   constructor(
     @Inject(AUTH_REPOSITORY) private readonly repo: IAuthRepository,
     private readonly jwt: JwtService,
-    private readonly redis: RedisService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async execute(cmd: CompleteSignupCommand): Promise<Result<CompleteSignupResult>> {
@@ -63,13 +63,7 @@ export class CompleteSignupUseCase {
       role: user.role,
       scope: 'session',
     });
-    await this.redis.client.hset(`session:${jti}`, {
-      id: user.id,
-      role: user.role,
-      is_suspended: '0',
-    });
-    await this.redis.client.expire(`session:${jti}`, 3600);
-    await this.redis.client.sadd(`user_sessions:${user.id}`, jti);
+    await this.sessions.cache(jti, user);
 
     return Ok({ user, sessionToken: token, expiresAt });
   }

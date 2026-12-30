@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/result/result.dart';
+import '../../../core/localization/app_strings.dart';
 
 /// A person shown in Find friends / search results (reuses the backend
 /// `user_card` shape from the discovery + search endpoints).
@@ -40,9 +41,9 @@ class UserCardModel {
   String get followersLabel {
     if (followerCount >= 1000) {
       final k = (followerCount / 1000);
-      return '${k.toStringAsFixed(k >= 10 ? 0 : 1)}k followers';
+      return AppStrings.current.followersCount('${k.toStringAsFixed(k >= 10 ? 0 : 1)}k');
     }
-    return '$followerCount followers';
+    return AppStrings.current.followersCount(followerCount);
   }
 }
 

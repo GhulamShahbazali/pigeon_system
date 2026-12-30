@@ -1,5 +1,6 @@
 import '../../../core/network/api_client.dart';
 import '../../../core/result/result.dart';
+import '../../../core/logging/app_logger.dart';
 
 /// Formats a flight duration/average into standard HH:MM format (e.g. 06:47, 01:20)
 String formatRaceDuration(int? totalSeconds) {
@@ -144,7 +145,9 @@ class PersonalRecordModel {
         final period = h >= 12 ? 'PM' : 'AM';
         return '${hour.toString().padLeft(2, '0')}:$m $period';
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.badValue('fly_time', flyTime, e);
+    }
     return flyTime;
   }
 }
@@ -285,7 +288,8 @@ class RecordPigeonModel {
       final minute = dt.minute.toString().padLeft(2, '0');
       final period = dt.hour >= 12 ? 'PM' : 'AM';
       return '${hour.toString().padLeft(2, '0')}:$minute $period';
-    } catch (_) {
+    } catch (e) {
+      AppLogger.badValue('landing_time', landingTime, e);
       return landingTime;
     }
   }
@@ -360,6 +364,17 @@ class RecordDetailModel {
 
   bool get isLive => privacy == 'live' && status == 'open';
 
+  /// The moment a pigeon landed at [hour]:[minute] on this record's flying day.
+  /// A time before the release belongs to the next morning.
+  DateTime landingAt(int hour, int minute) {
+    final day = DateTime.parse(recordDate);
+    final landing = DateTime(day.year, day.month, day.day, hour, minute);
+    final release = releaseAt == null ? null : DateTime.tryParse(releaseAt!);
+    return release != null && landing.isBefore(release)
+        ? DateTime(day.year, day.month, day.day + 1, hour, minute)
+        : landing;
+  }
+
   int get totalDurationSeconds {
     if (pigeons.isNotEmpty) {
       return pigeons.fold<int>(0, (sum, p) => sum + p.durationSeconds);
@@ -379,7 +394,9 @@ class RecordDetailModel {
         final period = h >= 12 ? 'PM' : 'AM';
         return '${hour.toString().padLeft(2, '0')}:$m $period';
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.badValue('fly_time', flyTime, e);
+    }
     return flyTime;
   }
 }

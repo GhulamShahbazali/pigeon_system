@@ -19,7 +19,7 @@ Public viewing; **owner-only** writes. Averages = flight duration (seconds), **h
 The mobile card shows the **LIVE** tag only when `is_live`, and a green ✓ "completed" badge next to the share button when `status == 'completed'`.
 | `GET /v1/tournaments/by-user/{userId}` | session | `?limit` → `{ data:[card] }` | a given organizer's tournaments, newest first (same card shape + `is_live` as the list). Powers the profile "Tournaments" list |
 | `GET /v1/tournaments/{id}` | session | → `{ tournament, overall_avg_seconds, counts, is_following, organizer }` | records a dedup view (`view_count`) |
-| `GET /v1/tournaments/{id}/participants` | session | → `{ data:[participant+overall_avg_seconds+position] }` | **standings**, `ORDER BY overall_avg_seconds DESC` |
+| `GET /v1/tournaments/{id}/participants` | session | → `{ data:[participant+overall_avg_seconds+position, days:[{day_id, total_seconds, returned_count}]] }` | **standings**, `ORDER BY overall_avg_seconds DESC`. `days` holds only days with a landing; the app ranks one day from it and shows no ranking for a future day |
 | `GET /v1/tournaments/{id}/participants/{pid}?day_id=` | session | → `{ participant, days:[{day, avg_seconds, flights:[{pigeon_name, landing_time, duration_seconds}]}], overall_avg_seconds }` | per-day detail (viewer) |
 | `GET /v1/t/{link_slug}` | none | → `{ tournament_preview }` | **deep-link resolve** (smart-link landing) |
 

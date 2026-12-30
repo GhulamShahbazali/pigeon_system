@@ -97,7 +97,6 @@ abstract final class AppColors {
   static const Color pinkVideo = Color(0xFFE23D6B);
   static const Color pinkBg = Color(0xFFFFE9EE);
   static const Color whatsApp = Color(0xFF25D366);
-  static const Color whatsAppBusiness = Color(0xFF075E54);
   static const Color warnBg = Color(0xFFFFF6E6);
   static const Color warnBorder = Color(0xFFF6E2BE);
 }

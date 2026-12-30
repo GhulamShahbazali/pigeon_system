@@ -1,6 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
 import 'package:path_provider/path_provider.dart';
+import '../../core/logging/app_logger.dart';
 
 /// Tiny on-disk JSON cache for stale-while-revalidate (Facebook-style): show the
 /// last-seen content instantly on cold start, then refresh in the background.
@@ -31,7 +32,8 @@ class JsonCacheService {
       if (!await file.exists()) return null;
       final decoded = jsonDecode(await file.readAsString());
       return decoded is List ? decoded : null;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('CACHE', 'could not read $key', e);
       return null;
     }
   }
@@ -41,8 +43,19 @@ class JsonCacheService {
     try {
       final file = _fileFor(await _cacheDir(), key);
       await file.writeAsString(jsonEncode(data));
-    } catch (_) {
-      /* best-effort cache — ignore write failures */
+    } catch (e) {
+      AppLogger.warn('CACHE', 'could not save $key', e);
+    }
+  }
+
+  /// Forget everything, so the next account never sees the last one's content.
+  Future<void> clear() async {
+    try {
+      final dir = await _cacheDir();
+      _dir = null;
+      await dir.delete(recursive: true);
+    } catch (e) {
+      AppLogger.warn('CACHE', 'could not clear', e);
     }
   }
 }

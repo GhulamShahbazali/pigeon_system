@@ -39,6 +39,16 @@ class ParticipantExportData {
   });
 }
 
+class StandingsExportData {
+  final String tournamentTitle;
+  final String organizerName;
+
+  /// Best first.
+  final List<({String name, int returnedCount, int? totalSeconds})> rows;
+
+  StandingsExportData({required this.tournamentTitle, required this.organizerName, required this.rows});
+}
+
 String _dur(int? s) {
   final v = s ?? 0;
   if (v <= 0) return '—';
@@ -47,6 +57,9 @@ String _dur(int? s) {
   if (m > 0) return '${m}m ${sec}s';
   return '${sec}s';
 }
+
+/// The PDF's built-in font has no em dash.
+String _pdfDur(int? s) => _dur(s).replaceAll('—', '-');
 
 /// Generates and shares a participant's record as Text / Excel / PDF / Image.
 class RecordExporter {
@@ -106,17 +119,17 @@ class RecordExporter {
       pw.MultiPage(
         pageFormat: PdfPageFormat.a4,
         build: (ctx) => [
-          pw.Header(level: 0, child: pw.Text('${d.participantName} — Race Record', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold))),
-          pw.Text('Rank #${d.rank}  ·  ${d.overallReturnedCount} landed  ·  Overall avg ${_dur(d.overallAvgSeconds)}'),
+          pw.Header(level: 0, child: pw.Text('${d.participantName} - Race Record', style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold))),
+          pw.Text('Rank #${d.rank}  ·  ${d.overallReturnedCount} landed  ·  Overall avg ${_pdfDur(d.overallAvgSeconds)}'),
           pw.SizedBox(height: 12),
           for (final day in d.days) ...[
             pw.SizedBox(height: 8),
-            pw.Text('Day ${day.date}  —  ${day.returnedCount} landed · total ${_dur(day.avgSeconds)}',
+            pw.Text('Day ${day.date}  -  ${day.returnedCount} landed · total ${_pdfDur(day.avgSeconds)}',
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 4),
             pw.TableHelper.fromTextArray(
               headers: ['Pigeon', 'Landing', 'Duration'],
-              data: day.flights.map((f) => [f.pigeonName, f.landingLabel, _dur(f.durationSeconds)]).toList(),
+              data: day.flights.map((f) => [f.pigeonName, f.landingLabel, _pdfDur(f.durationSeconds)]).toList(),
               headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
               cellAlignment: pw.Alignment.centerLeft,
             ),
@@ -182,9 +195,73 @@ class RecordExporter {
     await Share.shareXFiles([XFile(path)], subject: "${d.participantName}'s record");
   }
 
-  // ── tournament-level link helpers ─────────────────────────────────────────
-  static Future<void> shareLink(String url, {String? subject}) => Share.share(url, subject: subject);
-  static Future<void> copyLink(String url) => Clipboard.setData(ClipboardData(text: url));
+  // ── Tournament standings ──────────────────────────────────────────────────
+  static String buildStandingsText(StandingsExportData d) => [
+        '🏆 ${d.tournamentTitle}',
+        'Organizer: ${d.organizerName}',
+        '',
+        if (d.rows.isEmpty) 'No results yet',
+        for (final (i, r) in d.rows.indexed)
+          '${i + 1}. ${r.name} — ${_dur(r.totalSeconds)} (${r.returnedCount} landed)',
+        '',
+        'Shared from PigeonFly',
+      ].join('\n');
+
+  static Future<void> shareStandingsText(StandingsExportData d) =>
+      Share.share(buildStandingsText(d), subject: d.tournamentTitle);
+
+  static const _standingsHeader = ['Rank', 'Participant', 'Landed', 'Total time'];
+
+  static List<List<String>> _standingsCells(StandingsExportData d) => [
+        for (final (i, r) in d.rows.indexed)
+          ['${i + 1}', r.name, '${r.returnedCount}', _dur(r.totalSeconds)],
+      ];
+
+  static List<int>? buildStandingsExcel(StandingsExportData d) {
+    final excel = xls.Excel.createExcel();
+    final sheet = excel[excel.getDefaultSheet() ?? 'Standings'];
+    void row(List<String> cells) => sheet.appendRow([for (final c in cells) xls.TextCellValue(c)]);
+    row(['${d.tournamentTitle} — ${d.organizerName}']);
+    row(['']);
+    row(_standingsHeader);
+    _standingsCells(d).forEach(row);
+    return excel.encode();
+  }
+
+  static Future<void> shareStandingsExcel(StandingsExportData d) async {
+    final bytes = buildStandingsExcel(d);
+    if (bytes == null) throw StateError('empty workbook');
+    final path = await _write('${_safeName(d.tournamentTitle)}_standings.xlsx', bytes);
+    await Share.shareXFiles([XFile(path)], subject: d.tournamentTitle);
+  }
+
+  static Future<List<int>> buildStandingsPdf(StandingsExportData d) {
+    final doc = pw.Document();
+    doc.addPage(
+      pw.MultiPage(
+        pageFormat: PdfPageFormat.a4,
+        build: (ctx) => [
+          pw.Header(level: 0, child: pw.Text(d.tournamentTitle.replaceAll('—', '-'), style: pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold))),
+          pw.Text('Organizer: ${d.organizerName}'),
+          pw.SizedBox(height: 12),
+          pw.TableHelper.fromTextArray(
+            headers: _standingsHeader,
+            data: [for (final row in _standingsCells(d)) [for (final cell in row) cell.replaceAll('—', '-')]],
+            headerStyle: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+            cellAlignment: pw.Alignment.centerLeft,
+          ),
+          pw.SizedBox(height: 16),
+          pw.Text('Shared from PigeonFly', style: const pw.TextStyle(color: PdfColors.grey)),
+        ],
+      ),
+    );
+    return doc.save();
+  }
+
+  static Future<void> shareStandingsPdf(StandingsExportData d) async {
+    final path = await _write('${_safeName(d.tournamentTitle)}_standings.pdf', await buildStandingsPdf(d));
+    await Share.shareXFiles([XFile(path)], subject: d.tournamentTitle);
+  }
 
   static Future<String> _write(String name, List<int> bytes) async {
     final dir = await getTemporaryDirectory();

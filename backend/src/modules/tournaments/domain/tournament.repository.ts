@@ -16,6 +16,7 @@ export interface CreateTournamentInput {
 export interface UpdateTournamentInput {
   title?: string;
   rules?: string;
+  coverUrl?: string;
   pigeonCount?: number;
   endTime?: string; // HH:MM
   organizerContact?: string;
@@ -36,6 +37,15 @@ export interface AddParticipantInput {
   address?: string;
 }
 
+/** Undefined leaves a field alone, null clears it. */
+export interface UpdateParticipantInput {
+  name?: string;
+  photoUrl?: string | null;
+  contactNo?: string | null;
+  phone?: string | null;
+  address?: string | null;
+}
+
 export interface RecordFlightInput {
   tournamentId: string;
   participantId: string;
@@ -43,6 +53,14 @@ export interface RecordFlightInput {
   pigeonName: string;
   landingTime: Date;
   bypassDateCheck?: boolean;
+}
+
+/** Several landings of one participant on one day. */
+export interface RecordFlightsInput {
+  tournamentId: string;
+  participantId: string;
+  dayId: string;
+  landings: { pigeonName: string; landingTime: Date }[];
 }
 
 export interface UpdateFlightInput {
@@ -59,11 +77,14 @@ export interface TournamentSummary {
   pigeonCount: number;
   status: string;
   startDate: Date;
+  /** The organizer's: days begin and end by their clock. */
+  timezone: string;
 }
 
 export interface ITournamentRepository {
   create(input: CreateTournamentInput): Promise<string>; // returns id
   update(id: string, input: UpdateTournamentInput): Promise<void>;
+  softDelete(id: string): Promise<void>;
   findSummary(id: string): Promise<TournamentSummary | null>;
   findDetail(id: string, viewerId: string): Promise<any | null>;
   list(
@@ -74,8 +95,13 @@ export interface ITournamentRepository {
   ): Promise<any[]>;
   byOrganizer(organizerId: string, viewerId: string, limit: number): Promise<any[]>;
   addParticipant(input: AddParticipantInput): Promise<any>;
+  /** False when the tournament has no such participant. */
+  updateParticipant(tournamentId: string, participantId: string, input: UpdateParticipantInput): Promise<boolean>;
+  removeParticipant(tournamentId: string, participantId: string): Promise<boolean>;
   /** Atomic: cap-check + insert flight + recompute day/overall stats + positions. Throws PigeonCapExceededError. */
   recordFlight(input: RecordFlightInput): Promise<any>;
+  /** Same, in one go and for any day that has begun (bots catching up). */
+  recordFlights(input: RecordFlightsInput): Promise<void>;
   updateFlight(input: UpdateFlightInput): Promise<any>;
   deleteFlight(tournamentId: string, participantId: string, flightId: string): Promise<void>;
   standings(tournamentId: string): Promise<any[]>;

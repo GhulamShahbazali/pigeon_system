@@ -1,0 +1,40 @@
+# Admin panel: what it contains
+
+> Agreed with the lead on 2026-12-30 (designs shown and accepted). Decisions: [locked-decisions.md §6](locked-decisions.md).
+> Build order: [the plan](../superpowers/plans/2026-12-30-admin-panel.md).
+
+Works on desktop, tablet (icon menu) and phone (bottom bar: Home, Users, Tournaments, Bots, More). Keeps the panel's current colours and font.
+
+| Section | What the SuperAdmin does there | Phase |
+|---|---|---|
+| Users | Search and filter people and bots; open one person in full; warn, notify, ask to update, sign out, suspend, block, delete; private notes | 1 |
+| Posts | Every post, by anyone; pin, hide, show again, delete; the same list inside a user's page | 1 |
+| App control | Versions, update dialog, maintenance screen, features on/off, support and legal links, notice on Home | 1 |
+| Tournaments | Open any tournament; edit everything; add, edit, remove lofts and pigeons; see late and changed entries and who made them | 2 |
+| Safety | Reports, plus posts and tournaments caught automatically; words that are never allowed; what happens the 1st, 2nd and 3rd time | 3 |
+| Dashboard, Bots, Flight records, Activity log, Notifications | Overview, the redesigned bots page, records, who changed what, message to everyone | 4 |
+| Ads | Own ads and (with an AdMob account) Google ads, where and how often | 5 |
+
+## What a person sees in the app
+
+The server decides; the app only draws. `GET /v1/app/me/status` returns the dialogs to show, in this order. One at a time.
+
+| Dialog | When | Can they close it? |
+|---|---|---|
+| Maintenance | Maintenance mode is on | No, "Try again" |
+| Suspended / blocked | The account is suspended (until a time) or blocked (no end) | No, only "Contact support" and "Sign out" |
+| Must update | Their version is older than the oldest allowed and Force is on, or the admin asked this person strictly | No, "Update now" |
+| Warning | The admin warned them and they have not tapped "I understand" | Only with "I understand"; the time is saved |
+| Message | The admin sent a message as a dialog | "OK" |
+| Can update | A newer version exists and Suggest is on, or the admin asked this person | "Update now" or "Later" |
+
+- A title or text the admin leaves empty is shown in the person's own language (English, Urdu, Hindi, Arabic).
+- Apps from before 1.1.0 do not know these dialogs. A suspended or blocked person is still refused by the server there.
+- A dialog appears within seconds if the app is open (socket `app.status`), otherwise when the app is next opened or brought back.
+
+## Limits agreed
+
+- Private chats are never shown to the admin. A reported message is shown alone.
+- Private flight records are counted, not shown, until AD8 is decided.
+- A SuperAdmin account cannot be warned, suspended, blocked or deleted from the panel.
+- Deleting is soft (G9): the person and their content disappear, the rows stay.

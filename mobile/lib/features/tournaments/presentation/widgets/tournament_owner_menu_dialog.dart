@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class TournamentOwnerMenuDialog extends StatelessWidget {
   final VoidCallback? onEdit;
@@ -42,6 +43,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Container(
       decoration: const BoxDecoration(
         color: AppColors.card,
@@ -62,7 +64,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
           const SizedBox(height: 16),
           _MenuTile(
             icon: Icons.edit_outlined,
-            title: 'Edit tournament',
+            title: s.editTournament,
             onTap: () {
               Navigator.of(context).pop();
               onEdit?.call();
@@ -71,7 +73,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
           const SizedBox(height: 10),
           _MenuTile(
             icon: Icons.person_add_alt_1_outlined,
-            title: 'Add participant',
+            title: s.addParticipant,
             onTap: () {
               Navigator.of(context).pop();
               onAddParticipant?.call();
@@ -80,7 +82,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
           const SizedBox(height: 10),
           _MenuTile(
             icon: Icons.people_outline_rounded,
-            title: 'Manage participants',
+            title: s.manageParticipants,
             onTap: () {
               Navigator.of(context).pop();
               onManageParticipants?.call();
@@ -89,7 +91,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
           const SizedBox(height: 10),
           _MenuTile(
             icon: Icons.share_outlined,
-            title: 'Share',
+            title: s.share,
             onTap: () {
               Navigator.of(context).pop();
               onShare?.call();
@@ -98,7 +100,7 @@ class TournamentOwnerMenuDialog extends StatelessWidget {
           const SizedBox(height: 10),
           _MenuTile(
             icon: Icons.delete_outline_rounded,
-            title: 'Delete tournament',
+            title: s.deleteTournament,
             isDanger: true,
             onTap: () {
               Navigator.of(context).pop();

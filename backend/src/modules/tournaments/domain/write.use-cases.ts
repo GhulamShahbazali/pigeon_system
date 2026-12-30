@@ -4,8 +4,11 @@ import {
   CreateTournamentInput,
   ITournamentRepository,
   RecordFlightInput,
+  RecordFlightsInput,
   TOURNAMENT_REPOSITORY,
+  TournamentSummary,
   UpdateFlightInput,
+  UpdateParticipantInput,
   UpdateTournamentInput,
 } from './tournament.repository';
 import { Err, Ok, Result } from '../../../shared/result/result';
@@ -16,11 +19,12 @@ import { QueueService } from '../../../shared/queue/queue.service';
 import { QUEUES } from '../../../shared/queue/queue.constants';
 import { CacheService } from '../../../shared/cache/cache.service';
 import { standingsKey } from './read.use-cases';
+import { getTodayInTimezone } from './tournament-phase';
 import { NotificationsService } from '../../notifications/notifications.service';
 
-/** Calendar-day comparison helper (UTC midnight), ignoring time-of-day. */
-function _startOfUtcDay(d: Date): number {
-  return Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate());
+/** Whether the first day has begun: at midnight on the organizer's clock. */
+function hasStarted(t: TournamentSummary): boolean {
+  return !!t.startDate && getTodayInTimezone(t.timezone) >= t.startDate.toISOString().slice(0, 10);
 }
 
 @Injectable()
@@ -46,6 +50,7 @@ export interface UpdateTournamentCommand {
   tournamentId: string;
   title?: string;
   rules?: string;
+  coverUrl?: string;
   pigeonCount?: number;
   numDays?: number;
   scheduleType?: 'every_day' | 'alternate_days';
@@ -71,7 +76,7 @@ export class UpdateTournamentUseCase {
     // Day rows are derived from start_date/num_days/schedule_type/fly_time. They
     // can only be regenerated before the tournament starts — once underway,
     // regenerating would clobber recorded flights, so those fields are ignored.
-    const started = !!t.startDate && _startOfUtcDay(new Date()) >= _startOfUtcDay(t.startDate);
+    const started = hasStarted(t);
     const regenerateDays =
       !started &&
       cmd.numDays !== undefined &&
@@ -82,6 +87,7 @@ export class UpdateTournamentUseCase {
     const input: UpdateTournamentInput = {
       title: cmd.title,
       rules: cmd.rules,
+      coverUrl: cmd.coverUrl,
       pigeonCount: cmd.pigeonCount,
       endTime: cmd.endTime,
       organizerContact: cmd.organizerContact,
@@ -107,18 +113,13 @@ export class AddParticipantUseCase {
     private readonly queue: QueueService,
     private readonly emit: EmitService,
   ) {}
-  async execute(
-    actorId: string,
-    input: AddParticipantInput,
-    opts?: { allowAfterStart?: boolean },
-  ): Promise<Result<any>> {
+  async execute(actorId: string, input: AddParticipantInput): Promise<Result<any>> {
     const t = await this.repo.findSummary(input.tournamentId);
     if (!t) return Err(new NotFoundError('tournament'));
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can add participants'));
     // Participants are locked once the tournament has started (its start date
-    // reached) — no new participants may join after it's underway. (The bot
-    // seeder passes allowAfterStart to backfill historical/running tournaments.)
-    if (!opts?.allowAfterStart && t.startDate && _startOfUtcDay(new Date()) >= _startOfUtcDay(t.startDate)) {
+    // reached) — no new participants may join after it's underway.
+    if (hasStarted(t)) {
       return Err(
         new UnprocessableError('The tournament has started — new participants can no longer be added', {
           participant: 'tournament_started',
@@ -146,6 +147,69 @@ export class AddParticipantUseCase {
     });
 
     return Ok(participant);
+  }
+}
+
+@Injectable()
+export class DeleteTournamentUseCase {
+  constructor(@Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository) {}
+  async execute(actorId: string, tournamentId: string): Promise<Result<null>> {
+    const t = await this.repo.findSummary(tournamentId);
+    if (!t) return Err(new NotFoundError('tournament'));
+    if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can delete the tournament'));
+    await this.repo.softDelete(tournamentId);
+    return Ok(null);
+  }
+}
+
+/** The organizer corrects a participant's details, or takes them off the list before the start. */
+@Injectable()
+export class ManageParticipantUseCase {
+  constructor(
+    @Inject(TOURNAMENT_REPOSITORY) private readonly repo: ITournamentRepository,
+    private readonly cache: CacheService,
+    private readonly emit: EmitService,
+  ) {}
+
+  async update(
+    actorId: string,
+    tournamentId: string,
+    participantId: string,
+    input: UpdateParticipantInput,
+  ): Promise<Result<null>> {
+    const t = await this.repo.findSummary(tournamentId);
+    if (!t) return Err(new NotFoundError('tournament'));
+    if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can edit participants'));
+    if (!(await this.repo.updateParticipant(tournamentId, participantId, input))) {
+      return Err(new NotFoundError('participant'));
+    }
+    await this.publish(tournamentId);
+    return Ok(null);
+  }
+
+  async remove(actorId: string, tournamentId: string, participantId: string): Promise<Result<null>> {
+    const t = await this.repo.findSummary(tournamentId);
+    if (!t) return Err(new NotFoundError('tournament'));
+    if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can remove participants'));
+    // Same lock as adding: once the race is on, its totals include this loft.
+    if (hasStarted(t)) {
+      return Err(
+        new UnprocessableError('The tournament has started — participants can no longer be removed', {
+          participant: 'tournament_started',
+        }),
+      );
+    }
+    if (!(await this.repo.removeParticipant(tournamentId, participantId))) {
+      return Err(new NotFoundError('participant'));
+    }
+    await this.publish(tournamentId);
+    return Ok(null);
+  }
+
+  private async publish(tournamentId: string): Promise<void> {
+    const standings = await this.repo.standings(tournamentId);
+    await this.cache.set(standingsKey(tournamentId), standings, 20);
+    this.emit.toRoom(`tournament:${tournamentId}`, 'tournament.update', { tournament_id: tournamentId, standings });
   }
 }
 
@@ -189,6 +253,34 @@ export class RecordFlightUseCase {
       if (e instanceof DomainError) return Err(e);
       throw e;
     }
+  }
+
+  /** Several landings of one participant on one day, told to followers as one. */
+  async executeMany(actorId: string, input: RecordFlightsInput, opts: { notify: boolean }): Promise<Result<null>> {
+    const { tournamentId, participantId, dayId, landings } = input;
+    const t = await this.repo.findSummary(tournamentId);
+    if (!t) return Err(new NotFoundError('tournament'));
+    if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can record flights'));
+    await this.repo.recordFlights(input);
+    const standings = await this.repo.standings(tournamentId);
+    await this.cache.set(standingsKey(tournamentId), standings, 20);
+    this.emit.toRoom(`tournament:${tournamentId}`, 'tournament.update', {
+      tournament_id: tournamentId,
+      day_id: dayId,
+      standings,
+    });
+    if (opts.notify) {
+      await this.queue.add(QUEUES.tournamentFanout, 'fanout', {
+        tournamentId,
+        organizerId: actorId,
+        type: 'tournament_day_results',
+        entityId: tournamentId,
+        participantId,
+        pigeonName: landings[0].pigeonName,
+        landingTime: landings[0].landingTime.toISOString(),
+      });
+    }
+    return Ok(null);
   }
 }
 

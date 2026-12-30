@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../core/network/api_client.dart';
+import '../../../core/notifications/notification_route.dart';
 import '../../../core/result/result.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/localization/app_strings.dart';
@@ -25,6 +26,9 @@ class NotificationModel {
   final String? pigeonName;
   final DateTime? landingTime;
   final String? contactNo;
+  /// Written by the admin (`admin_message`), shown as it is.
+  final String? ownTitle;
+  final String? ownBody;
 
   NotificationModel({
     required this.id,
@@ -41,6 +45,8 @@ class NotificationModel {
     this.pigeonName,
     this.landingTime,
     this.contactNo,
+    this.ownTitle,
+    this.ownBody,
   });
 
   factory NotificationModel.fromJson(Map<String, dynamic> json) {
@@ -71,6 +77,8 @@ class NotificationModel {
       pigeonName: data?['pigeon_name']?.toString(),
       landingTime: DateTime.tryParse(data?['landing_time']?.toString() ?? '')?.toLocal(),
       contactNo: data?['contact_no']?.toString(),
+      ownTitle: data?['title']?.toString(),
+      ownBody: data?['body']?.toString(),
     );
   }
 
@@ -112,10 +120,16 @@ class NotificationModel {
         return s.notifMessageRequest(who);
       case 'moderation':
         return s.notifModeration;
+      case 'admin_message':
+        return ownTitle ?? s.adminMessageTitle;
       default:
         return s.notifGeneric;
     }
   }
+
+  /// The screen it opens. One about the reader's own account opens none.
+  String? get route =>
+      type == 'admin_message' && entityType == 'user' ? null : notificationRoute(entityType, entityId);
 
   /// Optional secondary line — the participant's contact number on a day-result
   /// (so a follower can reach the loft). Null when there's nothing extra to show.
@@ -141,6 +155,7 @@ class NotificationModel {
       case 'message_request':
         return Icons.chat_bubble_outline_rounded;
       case 'moderation':
+      case 'admin_message':
         return Icons.shield_outlined;
       default:
         return Icons.notifications_none_rounded;

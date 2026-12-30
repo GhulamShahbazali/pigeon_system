@@ -143,6 +143,24 @@ export class PrismaMessageRepository {
     });
   }
 
+  /** Conversations (requests included) holding a message from the other side
+   *  that the user hasn't read. */
+  async unreadConversationIds(userId: string): Promise<string[]> {
+    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+      SELECT p.conversation_id AS id
+      FROM conversation_participants p
+      JOIN conversations c ON c.id = p.conversation_id AND c.deleted_at IS NULL
+      WHERE p.user_id = ${userId}
+        AND EXISTS (
+          SELECT 1 FROM messages m
+          WHERE m.conversation_id = p.conversation_id
+            AND m.sender_id <> ${userId}
+            AND m.deleted_at IS NULL
+            AND (p.last_read_at IS NULL OR m.created_at > p.last_read_at)
+        )`;
+    return rows.map((r) => r.id);
+  }
+
   /** Batch-fetch user cards (avoids N+1 when enriching the inbox). */
   usersByIds(ids: string[]) {
     if (ids.length === 0) return Promise.resolve([] as any[]);

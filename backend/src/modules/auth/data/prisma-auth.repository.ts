@@ -18,6 +18,7 @@ const userSelect = {
   languageCode: true,
   role: true,
   isSuspended: true,
+  suspendedUntil: true,
   followerCount: true,
   followingCount: true,
   createdAt: true,
@@ -32,6 +33,13 @@ export class PrismaAuthRepository implements IAuthRepository {
       where: { authProvider: provider as any, authProviderId: providerId, deletedAt: null },
       select: userSelect,
     });
+  }
+
+  async isDeleted(provider: string, providerId: string): Promise<boolean> {
+    const n = await this.prisma.user.count({
+      where: { authProvider: provider as any, authProviderId: providerId, deletedAt: { not: null } },
+    });
+    return n > 0;
   }
 
   findById(id: string): Promise<UserRecord | null> {

@@ -16,6 +16,10 @@ export const RequiresScope = (scope: 'session' | 'onboarding') =>
 export const ROLES_KEY = 'roles';
 export const Roles = (...roles: string[]) => SetMetadata(ROLES_KEY, roles);
 
+export const ALLOW_SUSPENDED_KEY = 'allowSuspended';
+/** Routes a suspended person still needs: why they are out, and signing out. */
+export const AllowSuspended = () => SetMetadata(ALLOW_SUSPENDED_KEY, true);
+
 export interface AuthUser {
   id: string;
   role: string;

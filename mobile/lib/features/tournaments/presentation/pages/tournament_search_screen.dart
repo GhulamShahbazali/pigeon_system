@@ -81,6 +81,7 @@ class _TournamentSearchScreenState extends State<TournamentSearchScreen> {
               views: t.viewCount.toString(),
               phase: t.phase,
               avatarUrl: organizer?.photoUrl,
+              coverUrl: t.coverUrl,
               coverGradient: i.isEven ? AppColors.duskMesh : AppColors.heroMeshSky,
               onOrganizerTap: () {
                 if (organizer != null && organizer.id.isNotEmpty) context.push('/user/${organizer.id}');

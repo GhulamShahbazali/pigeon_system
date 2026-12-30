@@ -4,8 +4,10 @@ import { Request } from 'express';
 import { JwtService } from './jwt.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { RedisService } from '../redis/redis.service';
-import { IS_PUBLIC_KEY, SCOPE_KEY, ROLES_KEY, AuthUser } from './decorators';
-import { ForbiddenError, UnauthenticatedError } from '../errors/common-errors';
+import { ALLOW_SUSPENDED_KEY, IS_PUBLIC_KEY, SCOPE_KEY, ROLES_KEY, AuthUser } from './decorators';
+import { AccountSuspendedError, ForbiddenError, UnauthenticatedError } from '../errors/common-errors';
+import { SessionsService } from './sessions.service';
+import { SuspensionState, suspendedNow } from './suspension';
 
 @Injectable()
 export class AuthGuard implements CanActivate {
@@ -14,6 +16,7 @@ export class AuthGuard implements CanActivate {
     private readonly jwt: JwtService,
     private readonly prisma: PrismaService,
     private readonly redis: RedisService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async canActivate(ctx: ExecutionContext): Promise<boolean> {
@@ -39,13 +42,21 @@ export class AuthGuard implements CanActivate {
       'session';
     if (claims.scope !== requiredScope) throw new UnauthenticatedError('Wrong token scope');
 
-    const user = await this.loadUser(claims.sub, claims.jti);
+    const user = await this.loadUser(claims.sub, claims.jti, claims.iat);
     if (!user) throw new UnauthenticatedError('Account not found');
+
+    const suspended = suspendedNow(user);
+    if (
+      suspended &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_SUSPENDED_KEY, [ctx.getHandler(), ctx.getClass()])
+    ) {
+      throw new AccountSuspendedError(user.suspendedUntil);
+    }
 
     const authUser: AuthUser = {
       id: user.id,
       role: user.role,
-      isSuspended: user.isSuspended,
+      isSuspended: suspended,
       deviceId: claims.sid,
       jti: claims.jti,
       scope: claims.scope,
@@ -65,23 +76,25 @@ export class AuthGuard implements CanActivate {
   private async loadUser(
     userId: string,
     jti: string,
-  ): Promise<{ id: string; role: string; isSuspended: boolean } | null> {
+    issuedAt: number | undefined,
+  ): Promise<({ id: string; role: string } & SuspensionState) | null> {
     const cacheKey = `session:${jti}`;
     const cached = await this.redis.client.hgetall(cacheKey);
     if (cached && cached.id) {
-      return { id: cached.id, role: cached.role, isSuspended: cached.is_suspended === '1' };
+      return {
+        id: cached.id,
+        role: cached.role,
+        isSuspended: cached.is_suspended === '1',
+        suspendedUntil: cached.suspended_until ? new Date(cached.suspended_until) : null,
+      };
     }
+    if (await this.sessions.isRevoked(userId, issuedAt)) return null;
     const user = await this.prisma.user.findFirst({
       where: { id: userId, deletedAt: null },
-      select: { id: true, role: true, isSuspended: true },
+      select: { id: true, role: true, isSuspended: true, suspendedUntil: true },
     });
     if (!user) return null;
-    await this.redis.client.hset(cacheKey, {
-      id: user.id,
-      role: user.role,
-      is_suspended: user.isSuspended ? '1' : '0',
-    });
-    await this.redis.client.expire(cacheKey, 3600);
+    await this.sessions.cache(jti, user);
     return user;
   }
 }

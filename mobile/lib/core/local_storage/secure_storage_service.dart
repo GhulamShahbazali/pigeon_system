@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import '../logging/app_logger.dart';
 
 class SecureStorageService {
   final FlutterSecureStorage _storage;
@@ -29,7 +30,8 @@ class SecureStorageService {
         await _storage.write(key: _deviceKey, value: id);
       }
       return id;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'device id not readable', e);
       return 'android-${DateTime.now().microsecondsSinceEpoch}';
     }
   }
@@ -37,13 +39,16 @@ class SecureStorageService {
   Future<void> saveToken(String token) async {
     try {
       await _storage.write(key: _tokenKey, value: token);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'token not saved', e);
+    }
   }
 
   Future<String?> getToken() async {
     try {
       return await _storage.read(key: _tokenKey);
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'token not readable', e);
       return null;
     }
   }
@@ -62,7 +67,8 @@ class SecureStorageService {
       }
       final map = jsonDecode(utf8.decode(base64.decode(payload))) as Map<String, dynamic>;
       return map['sub']?.toString();
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'token is malformed', e);
       return null;
     }
   }
@@ -70,13 +76,16 @@ class SecureStorageService {
   Future<void> saveUserData(String userJson) async {
     try {
       await _storage.write(key: _userKey, value: userJson);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'user data not saved', e);
+    }
   }
 
   Future<String?> getUserData() async {
     try {
       return await _storage.read(key: _userKey);
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'user data not readable', e);
       return null;
     }
   }
@@ -85,19 +94,24 @@ class SecureStorageService {
     try {
       await _storage.delete(key: _tokenKey);
       await _storage.delete(key: _userKey);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'session not cleared', e);
+    }
   }
 
   Future<void> writeCustom(String key, String value) async {
     try {
       await _storage.write(key: key, value: value);
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'setting not saved', e);
+    }
   }
 
   Future<String?> readCustom(String key) async {
     try {
       return await _storage.read(key: key);
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('STORAGE', 'setting not readable', e);
       return null;
     }
   }

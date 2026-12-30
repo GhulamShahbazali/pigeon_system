@@ -5,6 +5,7 @@ import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../../data/records_repository.dart';
+import '../../../../core/localization/app_strings.dart';
 
 /// A pigeon the user is drafting before the record is saved: just a name and a
 /// landing time-of-day (the actual landing_time is this + the record's date).
@@ -22,6 +23,8 @@ class AddRecordScreen extends StatefulWidget {
 }
 
 class _AddRecordScreenState extends State<AddRecordScreen> {
+  AppStrings get s => AppStrings.current;
+
   final RecordsRepository _repo = sl<RecordsRepository>();
 
   DateTime _date = DateTime.now();
@@ -32,9 +35,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
 
   final List<_DraftPigeon> _pigeons = [];
 
-  static const _months = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-  String get _dateDisplay => '${_date.day} ${_months[_date.month - 1]}';
+  String get _dateDisplay => s.dayMonth(_date);
   String get _flyDisplay => _fmtTod(_flyTime);
   String _apiDate(DateTime d) =>
       '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
@@ -98,17 +99,17 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text(existing == null ? 'Add pigeon' : 'Edit pigeon',
+                  Text(existing == null ? s.addPigeon : s.editPigeon,
                       textAlign: TextAlign.center, style: AppTextStyles.h3),
                   const SizedBox(height: 16),
-                  Text('Pigeon name', style: AppTextStyles.labelUppercase),
+                  Text(s.pigeonNameLabel, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 8),
                   TextField(
                     controller: nameController,
                     style: AppTextStyles.bodyBold,
                     textCapitalization: TextCapitalization.words,
                     decoration: InputDecoration(
-                      hintText: 'e.g. Shaheen',
+                      hintText: s.pigeonNameHint,
                       hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
                       fillColor: AppColors.card,
                       filled: true,
@@ -124,7 +125,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                     ),
                   ),
                   const SizedBox(height: 16),
-                  Text('Landing time', style: AppTextStyles.labelUppercase),
+                  Text(s.landingTime, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 8),
                   InkWell(
                     onTap: () async {
@@ -153,12 +154,12 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                   ),
                   const SizedBox(height: 18),
                   AppButton(
-                    text: existing == null ? 'Add pigeon' : 'Save pigeon',
+                    text: existing == null ? s.addPigeon : s.savePigeon,
                     onPressed: () {
                       final name = nameController.text.trim();
                       if (name.isEmpty) {
                         ScaffoldMessenger.of(ctx).showSnackBar(
-                          const SnackBar(content: Text('Enter the pigeon name')),
+                          SnackBar(content: Text(s.enterPigeonName)),
                         );
                         return;
                       }
@@ -192,7 +193,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
   Future<void> _save() async {
     if (_isSaving) return;
     if (_pigeons.length > _flownCount) {
-      _snack('Recorded pigeons cannot exceed total flown');
+      _snack(s.tooManyPigeons);
       return;
     }
     setState(() => _isSaving = true);
@@ -208,7 +209,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
     if (!mounted) return;
     if (!created.isSuccess) {
       setState(() => _isSaving = false);
-      _snack((created as dynamic).message ?? 'Could not save record');
+      _snack((created as dynamic).message ?? s.recordNotSaved);
       return;
     }
     final record = (created as dynamic).data as PersonalRecordModel;
@@ -221,7 +222,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
       if (!mounted) return;
       if (!r.isSuccess) {
         setState(() => _isSaving = false);
-        _snack((r as dynamic).message ?? 'Could not add ${p.name}');
+        _snack((r as dynamic).message ?? s.pigeonNotAdded(p.name));
         return;
       }
     }
@@ -232,7 +233,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
       if (!mounted) return;
       if (!live.isSuccess) {
         setState(() => _isSaving = false);
-        _snack((live as dynamic).message ?? 'Saved, but could not go live');
+        _snack((live as dynamic).message ?? s.savedNotLive);
         return;
       }
     }
@@ -249,6 +250,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -259,12 +261,12 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text('New Day Record', style: AppTextStyles.h3),
+        title: Text(s.newDayRecord, style: AppTextStyles.h3),
         centerTitle: true,
         actions: [
           TextButton(
             onPressed: _isSaving ? null : _save,
-            child: Text('Save', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
+            child: Text(s.save, style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
           ),
         ],
       ),
@@ -284,7 +286,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Date', style: AppTextStyles.labelUppercase),
+                              Text(s.dateLabel, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _ReadOnlyPicker(
                                 icon: Icons.calendar_today_rounded,
@@ -299,7 +301,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Fly time', style: AppTextStyles.labelUppercase),
+                              Text(s.flyTimeLabel, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _ReadOnlyPicker(
                                 icon: Icons.access_time_rounded,
@@ -314,7 +316,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                     const SizedBox(height: 20),
 
                     // Total pigeons flown stepper
-                    Text('Total pigeons flown', style: AppTextStyles.labelUppercase),
+                    Text(s.totalPigeonsFlown, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     Container(
                       height: 50,
@@ -350,8 +352,8 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                     Row(
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
-                        Text('Pigeons (${_pigeons.length})', style: AppTextStyles.labelUppercase),
-                        Text('tap to edit · swipe to delete', style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
+                        Text(s.pigeonsWithCount(_pigeons.length), style: AppTextStyles.labelUppercase),
+                        Text(s.tapEditSwipeDelete, style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
                       ],
                     ),
                     const SizedBox(height: 8),
@@ -366,7 +368,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                           borderRadius: BorderRadius.circular(14),
                         ),
                         child: Text(
-                          'No pigeons added yet — add each returned pigeon with its landing time.',
+                          s.noPigeonsAdded,
                           textAlign: TextAlign.center,
                           style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                         ),
@@ -393,7 +395,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                             children: [
                               const Icon(Icons.delete_outline_rounded, color: Colors.white, size: 18),
                               const SizedBox(width: 6),
-                              Text('Delete', style: AppTextStyles.captionBold.copyWith(color: Colors.white)),
+                              Text(s.delete, style: AppTextStyles.captionBold.copyWith(color: Colors.white)),
                             ],
                           ),
                         ),
@@ -413,7 +415,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Text(p.name, style: AppTextStyles.bodyBold),
-                                    Text('Landed ${_fmtTod(p.landing)}', style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
+                                    Text(s.landedAt(_fmtTod(p.landing)), style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
                                   ],
                                 ),
                               ),
@@ -462,7 +464,7 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                           children: [
                             const Icon(Icons.add, size: 18, color: AppColors.brand),
                             const SizedBox(width: 8),
-                            Text('Add pigeon', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
+                            Text(s.addPigeon, style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
                           ],
                         ),
                       ),
@@ -493,9 +495,9 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Text('Make this live', style: AppTextStyles.bodyBold),
+                                Text(s.makeThisLive, style: AppTextStyles.bodyBold),
                                 Text(
-                                  'Followers see it in "Live now" + get notified',
+                                  s.makeLiveHint,
                                   style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                                 ),
                               ],
@@ -522,8 +524,8 @@ class _AddRecordScreenState extends State<AddRecordScreen> {
               ),
               child: AppButton(
                 text: _isSaving
-                    ? 'Saving…'
-                    : (_isLive ? 'Go live & save' : 'Save record'),
+                    ? s.savingLabel
+                    : (_isLive ? s.goLiveAndSave : s.saveRecord),
                 isFullWidth: true,
                 isLoading: _isSaving,
                 onPressed: _save,

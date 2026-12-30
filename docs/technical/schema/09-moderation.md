@@ -27,12 +27,36 @@
 | `id` | UUID | Yes | PK |
 | `user_id` | UUID | Yes | FK `users` (cascade on permanent delete) |
 | `moderator_id` | UUID | No | FK `users` — SET NULL |
-| `reason` | text | No | |
+| `title` | text | No | shown to the person; null = the app's own words |
+| `reason` | text | No | the message shown to the person |
 | `suspended_until` | timestamp | No | null = indefinite (block) |
 | `lifted_at` | timestamp | No | |
 | `created_at` | timestamp | Yes | |
 
-Setting a suspension updates `users.is_suspended`; expiry auto-lifts (cron) and emits a socket event.
+Setting a suspension updates `users.is_suspended`, `users.suspended_until` and `users.content_hidden`. The guard stops refusing at `suspended_until`; the scheduler then lifts it.
+
+## Table: `user_notices`
+Dialogs for one person: warning, message, or a request to update.
+| Column | Type | Req | Notes |
+|--------|------|-----|-------|
+| `id` | UUID | Yes | PK |
+| `user_id` | UUID | Yes | FK `users` (cascade) |
+| `admin_id` | UUID | No | who sent it |
+| `kind` | enum | Yes | `warning` \| `message` \| `update` |
+| `title`, `body` | text | No | null = the app's own words |
+| `reason` | text | No | only admins see it |
+| `strict` | boolean | Yes | `update` only: cannot be closed |
+| `created_at` | timestamp | Yes | |
+| `acked_at` | timestamp | No | when they closed it |
+| `cancelled_at` | timestamp | No | taken back by the admin |
+
+**Indexes:** `(user_id, created_at)`.
+
+## Table: `admin_notes`
+Private notes about a person: `id`, `user_id` (cascade), `admin_id`, `text`, `created_at`.
+
+## Table: `app_config`
+One row (`id = 1`): newest and oldest allowed version and store link per platform, `suggest_update`, `force_update`, `update_message`, `maintenance` + message, `notice_on` + text, `support_whatsapp`, `privacy_url`, `terms_url`, `allow_posting\|chat\|tournaments\|go_live\|signups`.
 
 ## Table: `admin_actions`
 Audit log of every SuperAdmin write (hide/remove/block/edit/delete).
@@ -40,7 +64,7 @@ Audit log of every SuperAdmin write (hide/remove/block/edit/delete).
 |--------|------|-----|-------|
 | `id` | UUID | Yes | PK |
 | `admin_id` | UUID | No | FK `users` — SET NULL |
-| `action` | enum | Yes | `hide` \| `remove` \| `block` \| `unblock` \| `edit` \| `delete` |
+| `action` | enum | Yes | `hide` \| `remove` \| `block` \| `unblock` \| `edit` \| `delete` \| `suspend` \| `unsuspend` \| `warn` \| `notify` \| `ask_update` \| `sign_out` \| `pin` \| `unpin` \| `show` \| `settings` |
 | `target_type` | enum | Yes | `post` \| `tournament` \| `record` \| `user` \| `report` |
 | `target_id` | UUID | Yes | |
 | `note` | text | No | |
@@ -50,4 +74,4 @@ Audit log of every SuperAdmin write (hide/remove/block/edit/delete).
 
 ---
 
-*Section 9: Moderation · v0.1 · 2026-10-03*
+*Section 9: Moderation · v0.2 · 2026-12-30*

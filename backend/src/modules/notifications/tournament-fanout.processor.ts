@@ -73,9 +73,14 @@ export class TournamentFanoutProcessor {
     for (const f of orgFollowers) recipients.add(f.followerId);
     for (const f of tourFollowers) recipients.add(f.userId);
     recipients.delete(organizerId); // never notify the organizer about their own action
+    // Bots follow a lot and read nothing.
+    const people = await this.prisma.user.findMany({
+      where: { id: { in: [...recipients] }, isBot: false },
+      select: { id: true },
+    });
 
     let total = 0;
-    for (const recipientId of recipients) {
+    for (const { id: recipientId } of people) {
       await this.notifications.notify({
         recipientId,
         type,

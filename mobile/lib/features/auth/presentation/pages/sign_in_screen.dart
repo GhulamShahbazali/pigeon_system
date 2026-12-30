@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../../core/app_status/app_status_service.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/utils/contact_launcher.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_state.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class SignInScreen extends StatelessWidget {
   final VoidCallback onGoogleSignIn;
@@ -19,6 +23,7 @@ class SignInScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       body: Column(
         children: [
@@ -72,12 +77,12 @@ class SignInScreen extends StatelessWidget {
                           ),
                           const SizedBox(height: 24),
                           Text(
-                            'Fly higher,\ntogether.',
+                            s.signInHeadline,
                             style: AppTextStyles.heroTitle,
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            'Run tournaments, follow the flights live, and share your loft — anywhere.',
+                            s.signInTagline,
                             style: AppTextStyles.subtitleWhite,
                           ),
                         ],
@@ -104,7 +109,7 @@ class SignInScreen extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Sign in to continue',
+                    s.signInToContinue,
                     style: AppTextStyles.subText,
                   ),
                   const SizedBox(height: 18),
@@ -138,7 +143,7 @@ class SignInScreen extends StatelessWidget {
                                 _buildGoogleMark(),
                                 const SizedBox(width: 12),
                                 Text(
-                                  'Continue with Google',
+                                  s.continueWithGoogle,
                                   style: AppTextStyles.buttonText.copyWith(
                                     color: AppColors.ink,
                                   ),
@@ -171,7 +176,7 @@ class SignInScreen extends StatelessWidget {
                           const Icon(Icons.apple, color: Colors.white, size: 22),
                           const SizedBox(width: 8),
                           Text(
-                            'Continue with Apple',
+                            s.continueWithApple,
                             style: AppTextStyles.buttonText.copyWith(
                               color: Colors.white,
                             ),
@@ -185,24 +190,12 @@ class SignInScreen extends StatelessWidget {
                   RichText(
                     textAlign: TextAlign.center,
                     text: TextSpan(
-                      text: 'By continuing you agree to our ',
+                      text: s.agreeTo,
                       style: AppTextStyles.caption,
                       children: [
-                        TextSpan(
-                          text: 'Terms',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.brand,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        _link(s.terms, () => sl<AppStatusService>().info.termsUrl),
                         const TextSpan(text: ' & '),
-                        TextSpan(
-                          text: 'Privacy Policy',
-                          style: AppTextStyles.caption.copyWith(
-                            color: AppColors.brand,
-                            fontWeight: FontWeight.w700,
-                          ),
-                        ),
+                        _link(s.privacyPolicy, () => sl<AppStatusService>().info.privacyUrl),
                       ],
                     ),
                   ),
@@ -243,4 +236,20 @@ class SignInScreen extends StatelessWidget {
       ),
     );
   }
+
+  /// [url] is read on tap: the links from the admin panel may arrive after this is drawn.
+  InlineSpan _link(String text, String? Function() url) => WidgetSpan(
+        alignment: PlaceholderAlignment.baseline,
+        baseline: TextBaseline.alphabetic,
+        child: GestureDetector(
+          onTap: () {
+            final link = url();
+            if (link != null) openLink(link);
+          },
+          child: Text(
+            text,
+            style: AppTextStyles.caption.copyWith(color: AppColors.brand, fontWeight: FontWeight.w700),
+          ),
+        ),
+      );
 }

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/network/socket_service.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -11,12 +12,14 @@ import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../data/models/tournament_detail_model.dart';
 import '../../data/tournaments_repository.dart';
 import '../widgets/tournament_contact_dialog.dart';
+import '../widgets/tournament_cover.dart';
 import '../widgets/tournament_share_dialog.dart';
 import '../widgets/tournament_owner_menu_dialog.dart';
 import 'participant_detail_screen.dart';
 import 'create_tournament_screen.dart';
 import 'tournament_participants_screen.dart';
 import 'add_participant_screen.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class TournamentDetailScreen extends StatefulWidget {
   final String tournamentId;
@@ -34,8 +37,13 @@ class TournamentDetailScreen extends StatefulWidget {
 
 class _TournamentDetailScreenState extends State<TournamentDetailScreen>
     with WidgetsBindingObserver {
+  AppStrings get s => AppStrings.current;
+
   int _activeSegment = 0; // 0 = Standings, 1 = Participants, 2 = Rules
-  int _selectedDayIndex = 0;
+
+  /// The day whose results are open; null = the whole tournament.
+  int? _selectedDayIndex;
+  final _selectedDayKey = GlobalKey();
 
   bool _isLoading = true;
   String? _errorMessage;
@@ -110,7 +118,14 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
         ? (standingsResult as dynamic).data as List<ParticipantRowModel>
         : <ParticipantRowModel>[];
 
+    final firstLoad = _detail == null;
     setState(() {
+      // Open on today's results, on the first day before the start, and on the
+      // whole tournament on a rest day or at the end.
+      if (firstLoad && detail.days.isNotEmpty) {
+        final today = detail.days.indexWhere((d) => d.isToday);
+        _selectedDayIndex = today != -1 ? today : (detail.days.first.isFuture ? 0 : null);
+      }
       _detail = detail;
       _standings = standings;
       _likeCount = detail.likeCount;
@@ -118,42 +133,61 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
       _isLiked = detail.isLiked;
       _isLoading = false;
     });
+    if (firstLoad) WidgetsBinding.instance.addPostFrameCallback((_) => _showSelectedDay());
+  }
+
+  /// Late in a long tournament today's tab starts off-screen. Moves only the
+  /// row of days, not the page.
+  void _showSelectedDay() {
+    final tab = _selectedDayKey.currentContext;
+    final box = tab?.findRenderObject();
+    if (tab != null && box != null) Scrollable.of(tab).position.ensureVisible(box, alignment: 0.5);
   }
 
   Future<void> _navigateToAddParticipant() async {
-    Navigator.of(context).push(
-      MaterialPageRoute(
-        builder: (ctx) => AddParticipantScreen(
-          onSave: (name, phone, contact, address) async {
-            final res = await _repository.addParticipant(
-              widget.tournamentId,
-              {
-                'name': name,
-                if (phone.isNotEmpty) 'phone': phone,
-                if (contact.isNotEmpty) 'contact_no': contact,
-                if (address.isNotEmpty) 'address': address,
-              },
-            );
-            if (res.isSuccess) {
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Participant added successfully!')),
-                );
-                _loadTournamentData();
-              }
-            } else {
-              if (mounted) {
-                final err = (res as dynamic).message ?? 'Failed to add participant';
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text('Error: $err')),
-                );
-              }
-            }
-          },
-        ),
+    final added = await Navigator.of(context).push<bool>(
+      MaterialPageRoute(builder: (_) => AddParticipantScreen(tournamentId: widget.tournamentId)),
+    );
+    if (added != true || !mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(content: Text(s.participantAdded)),
+    );
+    _loadTournamentData(silent: true);
+  }
+
+  Future<void> _deleteTournament(TournamentDetailModel t) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text(s.deleteTournamentQuestion),
+        content: Text(s.deleteTournamentExplain(t.title)),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.delete, style: TextStyle(color: AppColors.danger)),
+          ),
+        ],
       ),
     );
+    if (confirmed != true || !mounted) return;
+    final messenger = ScaffoldMessenger.of(context);
+    final result = await _repository.deleteTournament(t.id);
+    if (!mounted) return;
+    if (result case FailureResult(:final message)) {
+      messenger.showSnackBar(SnackBar(content: Text(message)));
+      return;
+    }
+    messenger.showSnackBar(SnackBar(content: Text(s.tournamentDeleted)));
+    Navigator.of(context).pop(true); // the list behind drops it
   }
+
+  void _share(TournamentDetailModel t) => TournamentShareDialog.show(
+        context,
+        title: s.shareTournament,
+        subtitle: t.title,
+        standings: t.exportStandings(_standings),
+      );
 
   void _openParticipantDetail(String participantId, String name, int rank) {
     Navigator.of(context).push(
@@ -172,21 +206,23 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
   Future<void> _showRecordFlightDialog(TournamentDetailModel t) async {
     if (_standings.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please add participants first to record flights.')),
+        SnackBar(content: Text(s.addParticipantsFirst)),
       );
       return;
     }
 
     if (t.days.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tournament has no scheduled days.')),
+        SnackBar(content: Text(s.noScheduledDays)),
       );
       return;
     }
 
     String selectedParticipantId = _standings.first.id;
-    int selectedDayIdx = _selectedDayIndex < t.days.length ? _selectedDayIndex : 0;
-    final nameCtrl = TextEditingController(text: 'Pigeon 1');
+    final today = t.days.indexWhere((d) => d.isToday);
+    int selectedDayIdx = _selectedDayIndex ?? (today == -1 ? 0 : today);
+    if (selectedDayIdx >= t.days.length) selectedDayIdx = 0;
+    final nameCtrl = TextEditingController(text: s.pigeonN(1));
     TimeOfDay pickedTime = const TimeOfDay(hour: 12, minute: 30);
     String landingTimeText = '12:30 PM';
     bool isSubmitting = false;
@@ -218,7 +254,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text('Record Pigeon Landing', style: AppTextStyles.h3),
+                      Text(s.recordPigeonLanding, style: AppTextStyles.h3),
                       IconButton(
                         icon: const Icon(Icons.close_rounded),
                         onPressed: () => Navigator.of(ctx).pop(),
@@ -226,7 +262,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     ],
                   ),
                   const SizedBox(height: 16),
-                  Text('Participant', style: AppTextStyles.labelUppercase),
+                  Text(s.participant, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -252,7 +288,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Flight Day', style: AppTextStyles.labelUppercase),
+                  Text(s.flightDay, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 6),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14),
@@ -270,7 +306,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                           final d = entry.value;
                           return DropdownMenuItem<int>(
                             value: idx,
-                            child: Text('Day ${d.dayNumber} (${d.date})', style: AppTextStyles.bodyBold),
+                            child: Text('${s.dayN(d.dayNumber)} (${d.date})', style: AppTextStyles.bodyBold),
                           );
                         }).toList(),
                         onChanged: (val) {
@@ -280,13 +316,13 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Pigeon Name / Tag', style: AppTextStyles.labelUppercase),
+                  Text(s.pigeonNameTag, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 6),
                   TextField(
                     controller: nameCtrl,
                     style: AppTextStyles.bodyBold,
                     decoration: InputDecoration(
-                      hintText: 'e.g. Shaheen, 01, Blue Ring',
+                      hintText: s.pigeonNameHint,
                       filled: true,
                       fillColor: AppColors.soft,
                       contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
@@ -297,7 +333,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     ),
                   ),
                   const SizedBox(height: 14),
-                  Text('Landing Time', style: AppTextStyles.labelUppercase),
+                  Text(s.landingTime, style: AppTextStyles.labelUppercase),
                   const SizedBox(height: 6),
                   InkWell(
                     onTap: () async {
@@ -335,7 +371,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                   ),
                   const SizedBox(height: 24),
                   AppButton(
-                    text: 'Save Flight Result',
+                    text: s.saveFlightResult,
                     isLoading: isSubmitting,
                     isFullWidth: true,
                     onPressed: isSubmitting
@@ -344,7 +380,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                             final pigeonName = nameCtrl.text.trim();
                             if (pigeonName.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please enter pigeon name')),
+                                SnackBar(content: Text(s.enterPigeonName)),
                               );
                               return;
                             }
@@ -380,15 +416,15 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                             if (res.isSuccess) {
                               if (mounted) {
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  const SnackBar(content: Text('Flight landing recorded successfully!')),
+                                  SnackBar(content: Text(s.landingRecorded)),
                                 );
                                 _loadTournamentData();
                               }
                             } else {
                               if (mounted) {
-                                final err = (res as dynamic).message ?? 'Failed to record flight';
+                                final err = (res as dynamic).message ?? s.landingNotRecorded;
                                 ScaffoldMessenger.of(context).showSnackBar(
-                                  SnackBar(content: Text('Error: $err')),
+                                  SnackBar(content: Text(s.errorWith(err))),
                                 );
                               }
                             }
@@ -422,15 +458,17 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
     final next = !_isFollowing;
     setState(() => _isFollowing = next);
 
-    if (next) {
-      await _repository.followTournament(widget.tournamentId);
-    } else {
-      await _repository.unfollowTournament(widget.tournamentId);
-    }
+    final result = next
+        ? await _repository.followTournament(widget.tournamentId)
+        : await _repository.unfollowTournament(widget.tournamentId);
+    if (!mounted || result is! FailureResult<void>) return;
+    setState(() => _isFollowing = !next);
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(result.message)));
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     if (_isLoading) {
       return const Scaffold(
         backgroundColor: AppColors.bg,
@@ -450,13 +488,13 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
               children: [
                 const Icon(Icons.error_outline_rounded, color: AppColors.danger, size: 48),
                 const SizedBox(height: 12),
-                Text(_errorMessage ?? 'Failed to load tournament',
+                Text(_errorMessage ?? s.failedLoadTournament,
                     textAlign: TextAlign.center, style: AppTextStyles.body),
                 const SizedBox(height: 16),
                 ElevatedButton(
                   onPressed: _loadTournamentData,
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand),
-                  child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                  child: Text(s.retry, style: TextStyle(color: Colors.white)),
                 ),
               ],
             ),
@@ -485,13 +523,21 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                 child: Stack(
                   clipBehavior: Clip.none,
                   children: [
-                    const Positioned(
-                      top: 20,
-                      right: -20,
-                      child: PigeonWatermark(
-                        width: 190,
-                        height: 190,
-                        color: Color(0x24FFFFFF),
+                    TournamentCover(
+                      url: t.coverUrl,
+                      fallback: const Stack(
+                        clipBehavior: Clip.none,
+                        children: [
+                          Positioned(
+                            top: 20,
+                            right: -20,
+                            child: PigeonWatermark(
+                              width: 190,
+                              height: 190,
+                              color: Color(0x24FFFFFF),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
                     SafeArea(
@@ -521,7 +567,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                         onPressed: () {
                                           TournamentContactDialog.show(
                                             context,
-                                            organizerName: t.organizer?.displayName ?? 'Organizer',
+                                            name: t.organizer?.displayName ?? s.organizer,
+                                            role: s.organizer,
                                             phoneNumber: t.organizerContact!,
                                           );
                                         },
@@ -549,6 +596,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                                     initialEndTime: t.endTime,
                                                     initialStartDate: t.startDate,
                                                     initialContact: t.organizerContact ?? '',
+                                                    initialCoverUrl: t.coverUrl,
                                                   ),
                                                 ),
                                               );
@@ -557,32 +605,23 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                               }
                                             },
                                             onAddParticipant: _navigateToAddParticipant,
-                                            onManageParticipants: () {
-                                              Navigator.of(context).push(
+                                            onManageParticipants: () async {
+                                              await Navigator.of(context).push(
                                                 MaterialPageRoute(
                                                   builder: (ctx) => TournamentParticipantsScreen(
                                                     tournamentId: t.id,
                                                   ),
                                                 ),
                                               );
+                                              if (mounted) _loadTournamentData(silent: true);
                                             },
-                                            onDelete: () => Navigator.of(context).pop(),
+                                            onDelete: () => _deleteTournament(t),
                                             onShare: () {
-                                              TournamentShareDialog.show(
-                                                context,
-                                                title: 'Share tournament',
-                                                subtitle: 'Anyone can open it in PigeonFly',
-                                                shareUrl: 'pigeonfly.app/t/${t.linkSlug}',
-                                              );
+                                              _share(t);
                                             },
                                           );
                                         } else {
-                                          TournamentShareDialog.show(
-                                            context,
-                                            title: 'Share tournament',
-                                            subtitle: 'Anyone can open it in PigeonFly',
-                                            shareUrl: 'pigeonfly.app/t/${t.linkSlug}',
-                                          );
+                                          _share(t);
                                         }
                                       },
                                     ),
@@ -598,8 +637,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                             const SizedBox(height: 4),
                             Text(
                               isOrganizer
-                                  ? 'You created this · ${t.pigeonCount} pigeons'
-                                  : 'by ${t.organizer?.displayName ?? "Organizer"} · ${t.numDays} days · ${t.pigeonCount} pigeons',
+                                  ? '${s.youCreatedThis} · ${s.pigeonsCount(t.pigeonCount)}'
+                                  : '${s.byAuthor} ${t.organizer?.displayName ?? s.organizer} · ${s.daysCount(t.numDays)} · ${s.pigeonsCount(t.pigeonCount)}',
                               style: AppTextStyles.body.copyWith(color: AppColors.white90),
                             ),
                             const SizedBox(height: 14),
@@ -670,8 +709,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                 children: [
                                   Text(
                                     t.status == 'completed'
-                                        ? 'TOURNAMENT COMPLETED'
-                                        : 'LEADERBOARD CHAMPION',
+                                        ? s.tournamentCompleted.toUpperCase()
+                                        : s.leaderboardChampion.toUpperCase(),
                                     style: const TextStyle(
                                       color: Color(0xFFFFD66B),
                                       fontSize: 10,
@@ -685,7 +724,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Winner: ${_standings.first.name} (${_standings.first.formattedAverage})',
+                                s.winnerLine(_standings.first.name, _standings.first.formattedAverage),
                                 style: AppTextStyles.bodyBold.copyWith(
                                   color: Colors.white,
                                   fontSize: 14,
@@ -710,12 +749,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     Expanded(
                       child: isOrganizer
                           ? AppButton(
-                              text: 'Record Flight',
+                              text: s.recordFlight,
                               icon: Icons.add_rounded,
                               onPressed: () => _showRecordFlightDialog(t),
                             )
                           : AppButton(
-                              text: _isFollowing ? 'Following' : 'Follow',
+                              text: _isFollowing ? s.following : s.follow,
                               icon: _isFollowing ? Icons.check_rounded : Icons.add_circle_outline_rounded,
                               variant: _isFollowing ? AppButtonVariant.soft : AppButtonVariant.primary,
                               onPressed: _toggleFollow,
@@ -733,12 +772,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     _ActionButton(
                       icon: Icons.share_outlined,
                       onTap: () {
-                        TournamentShareDialog.show(
-                          context,
-                          title: 'Share tournament',
-                          subtitle: 'Anyone can open it in PigeonFly',
-                          shareUrl: 'pigeonfly.app/t/${t.linkSlug}',
-                        );
+                        _share(t);
                       },
                     ),
                   ],
@@ -759,17 +793,17 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                   child: Row(
                     children: [
                       _SegmentTab(
-                        title: 'Standings',
+                        title: s.standings,
                         isSelected: _activeSegment == 0,
                         onTap: () => setState(() => _activeSegment = 0),
                       ),
                       _SegmentTab(
-                        title: 'Participants (${_standings.length})',
+                        title: s.participantsWithCount(_standings.length),
                         isSelected: _activeSegment == 1,
                         onTap: () => setState(() => _activeSegment = 1),
                       ),
                       _SegmentTab(
-                        title: 'Rules',
+                        title: s.rules,
                         isSelected: _activeSegment == 2,
                         onTap: () => setState(() => _activeSegment = 2),
                       ),
@@ -794,6 +828,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
   }
 
   Widget _buildStandingsTab(TournamentDetailModel t) {
+    final index = _selectedDayIndex;
+    final day = index != null && index < t.days.length ? t.days[index] : null;
+    // Nothing to rank before the day has come (or before the first one, overall).
+    final opens = day ?? t.days.firstOrNull;
+    final notYet = opens != null && opens.isFuture;
+    final rows = rankStandings(_standings, dayId: day?.id);
     return Column(
       children: [
         // Days Row
@@ -803,84 +843,105 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
             child: SingleChildScrollView(
               scrollDirection: Axis.horizontal,
               child: Row(
-                children: List.generate(t.days.length, (index) {
-                  final day = t.days[index];
-                  return Padding(
-                    padding: const EdgeInsets.only(right: 8),
-                    child: _DayTab(
-                      dayLabel: 'DAY ${day.dayNumber}',
-                      dateLabel: day.date,
-                      isSelected: _selectedDayIndex == index,
-                      onTap: () => setState(() => _selectedDayIndex = index),
+                spacing: 8,
+                children: [
+                  _DayTab(
+                    dayLabel: s.overall.toUpperCase(),
+                    dateLabel: s.daysCount(t.numDays),
+                    isSelected: day == null,
+                    onTap: () => setState(() => _selectedDayIndex = null),
+                  ),
+                  for (final (i, d) in t.days.indexed)
+                    _DayTab(
+                      key: day == d ? _selectedDayKey : null,
+                      dayLabel: (d.isToday ? '${s.dayN(d.dayNumber)} · ${s.today}' : s.dayN(d.dayNumber)).toUpperCase(),
+                      dateLabel: d.date,
+                      isSelected: day == d,
+                      isFuture: d.isFuture,
+                      onTap: () => setState(() => _selectedDayIndex = i),
                     ),
-                  );
-                }),
+                ],
               ),
             ),
           ),
 
         // Ranked Rows
-        if (_standings.isEmpty)
+        if (notYet)
+          Padding(
+            padding: const EdgeInsets.all(32),
+            child: Column(
+              children: [
+                const Icon(Icons.lock_clock_outlined, color: AppColors.muted, size: 48),
+                const SizedBox(height: 10),
+                Text(s.upcomingDayTitle, style: AppTextStyles.bodyBold),
+                const SizedBox(height: 4),
+                Text(s.resultsFrom(opens.date), textAlign: TextAlign.center, style: AppTextStyles.caption),
+              ],
+            ),
+          )
+        else if (_standings.isEmpty)
           Padding(
             padding: const EdgeInsets.all(32),
             child: Column(
               children: [
                 const Icon(Icons.leaderboard_outlined, color: AppColors.muted, size: 48),
                 const SizedBox(height: 10),
-                Text('No flight landings recorded yet', style: AppTextStyles.bodyBold),
+                Text(s.noFlightLandings, style: AppTextStyles.bodyBold),
                 const SizedBox(height: 4),
-                Text('Results will appear here as pigeons land.', style: AppTextStyles.caption),
+                Text(s.resultsAppearHere, style: AppTextStyles.caption),
               ],
             ),
           )
         else
-          ..._standings.asMap().entries.map((entry) {
-            final idx = entry.key;
-            final p = entry.value;
-            return _RankRow(
-              rank: p.position ?? (idx + 1),
-              name: p.name,
-              meta: '${p.overallReturnedCount} birds landed',
-              avg: p.formattedAverage,
-              initial: p.name.isNotEmpty ? p.name[0].toUpperCase() : 'P',
-              gradient: idx % 3 == 0
-                  ? AppColors.avatarBlue
-                  : idx % 3 == 1
-                      ? AppColors.avatarPurple
-                      : AppColors.avatarGreen,
-              onTap: () => _openParticipantDetail(p.id, p.name, p.position ?? (idx + 1)),
-            );
-          }),
+          for (final (i, row) in rows.indexed)
+            _RankRow(
+              rank: row.rank,
+              name: row.participant.name,
+              photoUrl: row.participant.photoUrl,
+              meta: s.birdsLanded(row.returnedCount),
+              avg: row.rank == null ? '—' : formatHours(row.totalSeconds),
+              onTap: () => _openParticipantDetail(
+                row.participant.id,
+                row.participant.name,
+                row.participant.position ?? i + 1,
+              ),
+            ),
 
-        // Overall total average banner
-        Container(
-          margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
-          decoration: BoxDecoration(
-            gradient: AppColors.brandGradient,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: AppShadows.brandButton,
+        // Total of what is listed above
+        if (!notYet)
+          Container(
+            margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 16),
+            decoration: BoxDecoration(
+              gradient: AppColors.brandGradient,
+              borderRadius: BorderRadius.circular(16),
+              boxShadow: AppShadows.brandButton,
+            ),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text((day == null ? s.overallTournamentTotal : s.dayTotal(day.dayNumber)).toUpperCase(),
+                          style: AppTextStyles.overline.copyWith(color: AppColors.white70)),
+                      const SizedBox(height: 4),
+                      Text(s.totalFlightTimeHint,
+                          style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 12),
+                Text(
+                  day == null
+                      ? t.formattedOverallAverage
+                      : formatHours(rows.fold<int>(0, (sum, r) => sum + r.totalSeconds)),
+                  style: AppTextStyles.h2.copyWith(color: Colors.white, fontSize: 24),
+                ),
+              ],
+            ),
           ),
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('OVERALL TOURNAMENT TOTAL',
-                      style: AppTextStyles.overline.copyWith(color: AppColors.white70)),
-                  const SizedBox(height: 4),
-                  Text('Total flight time of all returned birds',
-                      style: AppTextStyles.caption.copyWith(color: AppColors.white90)),
-                ],
-              ),
-              Text(
-                t.formattedOverallAverage,
-                style: AppTextStyles.h2.copyWith(color: Colors.white, fontSize: 24),
-              ),
-            ],
-          ),
-        ),
       ],
     );
   }
@@ -906,8 +967,8 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('＋ Add Participant', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
-                        Text('Add a new player / loft to this tournament', style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
+                        Text('＋ ${s.addParticipant}', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
+                        Text(s.addParticipantHint, style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
                       ],
                     ),
                   ),
@@ -931,7 +992,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
               children: [
                 const Icon(Icons.people_outline, color: AppColors.muted, size: 48),
                 const SizedBox(height: 10),
-                Text('No participants added yet', style: AppTextStyles.bodyBold),
+                Text(s.noParticipants, style: AppTextStyles.bodyBold),
               ],
             ),
           )
@@ -950,14 +1011,14 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                 ),
                 child: Row(
                   children: [
-                    AppAvatar(name: p.name, size: 40),
+                    AppAvatar(name: p.name, imageUrl: p.photoUrl, size: 40),
                     const SizedBox(width: 12),
                     Expanded(
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(p.name, style: AppTextStyles.bodyBold),
-                          Text('Average: ${p.formattedAverage}', style: AppTextStyles.caption),
+                          Text(s.averageLine(p.formattedAverage), style: AppTextStyles.caption),
                         ],
                       ),
                     ),
@@ -983,12 +1044,12 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text('Tournament Rules & Details', style: AppTextStyles.cardTitle),
+          Text(s.rulesAndDetails, style: AppTextStyles.cardTitle),
           const SizedBox(height: 12),
           Text(
             t.rules?.isNotEmpty == true
                 ? t.rules!
-                : '1. All pigeons must be released at the official fly time.\n2. Only pigeons returning before sunset will be counted.\n3. The participant with the highest total flight time wins.',
+                : s.defaultRules,
             style: AppTextStyles.body.copyWith(height: 1.5),
           ),
         ],
@@ -1085,12 +1146,15 @@ class _DayTab extends StatelessWidget {
   final String dayLabel;
   final String dateLabel;
   final bool isSelected;
+  final bool isFuture;
   final VoidCallback onTap;
 
   const _DayTab({
+    super.key,
     required this.dayLabel,
     required this.dateLabel,
     required this.isSelected,
+    this.isFuture = false,
     required this.onTap,
   });
 
@@ -1115,7 +1179,7 @@ class _DayTab extends StatelessWidget {
                     fontWeight: FontWeight.w800)),
             Text(dateLabel,
                 style: AppTextStyles.captionBold.copyWith(
-                    color: isSelected ? AppColors.brand : AppColors.ink)),
+                    color: isSelected ? AppColors.brand : (isFuture ? AppColors.muted : AppColors.ink))),
           ],
         ),
       ),
@@ -1124,12 +1188,12 @@ class _DayTab extends StatelessWidget {
 }
 
 class _RankRow extends StatelessWidget {
-  final int rank;
+  /// Null while none of their pigeons has landed.
+  final int? rank;
   final String name;
   final String meta;
   final String avg;
-  final String initial;
-  final Gradient gradient;
+  final String? photoUrl;
   final VoidCallback onTap;
 
   const _RankRow({
@@ -1137,8 +1201,7 @@ class _RankRow extends StatelessWidget {
     required this.name,
     required this.meta,
     required this.avg,
-    required this.initial,
-    required this.gradient,
+    this.photoUrl,
     required this.onTap,
   });
 
@@ -1169,14 +1232,14 @@ class _RankRow extends StatelessWidget {
                   ),
                   alignment: Alignment.center,
                   child: Text(
-                    '$rank',
+                    '${rank ?? '–'}',
                     style: AppTextStyles.captionBold.copyWith(
                       color: rank == 1 ? Colors.brown.shade900 : AppColors.ink,
                     ),
                   ),
                 ),
                 const SizedBox(width: 12),
-                AppAvatar(name: name, size: 38),
+                AppAvatar(name: name, imageUrl: photoUrl, size: 38),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(

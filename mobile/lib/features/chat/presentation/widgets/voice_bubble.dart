@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:just_audio/just_audio.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
+import '../../../../core/logging/app_logger.dart';
 
 /// A WhatsApp-style playable voice note: round play/pause button, a seekable
 /// waveform with a draggable thumb, and the duration below it. Owns its own
@@ -68,7 +69,8 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       } else {
         await _player.play();
       }
-    } catch (_) {
+    } catch (e) {
+      AppLogger.error('VOICE', 'could not play ${widget.url}', e);
       if (mounted) setState(() => _loading = false);
     }
   }
@@ -80,7 +82,9 @@ class _VoiceBubbleState extends State<VoiceBubble> {
       if (total.inMilliseconds > 0) {
         await _player.seek(total * frac.clamp(0.0, 1.0));
       }
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('VOICE', 'could not seek', e);
+    }
   }
 
   String _fmt(Duration d) {

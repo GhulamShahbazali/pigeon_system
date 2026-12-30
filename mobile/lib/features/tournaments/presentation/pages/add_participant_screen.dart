@@ -1,45 +1,98 @@
+import 'dart:io';
 import 'package:flutter/material.dart';
+import '../../../../config/env/app_env.dart';
+import '../../../../core/di/injection_container.dart';
+import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_button.dart';
-
-import 'dart:io';
 import '../../../../core/widgets/image_picker_helper.dart';
+import '../../data/tournaments_repository.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
+/// Adds a participant to a tournament, or edits [participant]. Pops `true` once
+/// the server has saved it.
 class AddParticipantScreen extends StatefulWidget {
-  final String? initialName;
-  final String? initialPhone;
-  final String? initialContact;
-  final String? initialAddress;
-  final Function(String name, String phone, String contact, String address)? onSave;
+  final String tournamentId;
 
-  const AddParticipantScreen({
-    super.key,
-    this.initialName,
-    this.initialPhone,
-    this.initialContact,
-    this.initialAddress,
-    this.onSave,
-  });
+  /// The `participant` object of the participant detail response.
+  final Map<String, dynamic>? participant;
+
+  const AddParticipantScreen({super.key, required this.tournamentId, this.participant});
 
   @override
   State<AddParticipantScreen> createState() => _AddParticipantScreenState();
 }
 
 class _AddParticipantScreenState extends State<AddParticipantScreen> {
-  File? _photoFile;
-  late final TextEditingController _nameController;
-  late final TextEditingController _contactController;
-  late final TextEditingController _phoneController;
-  late final TextEditingController _addressController;
+  AppStrings get s => AppStrings.current;
 
-  @override
-  void initState() {
-    super.initState();
-    _nameController = TextEditingController(text: widget.initialName ?? '');
-    _contactController = TextEditingController(text: widget.initialContact ?? '');
-    _phoneController = TextEditingController(text: widget.initialPhone ?? '');
-    _addressController = TextEditingController(text: widget.initialAddress ?? '');
+  final TournamentsRepository _repo = sl<TournamentsRepository>();
+  File? _photoFile;
+  bool _saving = false;
+  late final _nameController = _controllerFor('name');
+  late final _contactController = _controllerFor('contact_no');
+  late final _phoneController = _controllerFor('phone');
+  late final _addressController = _controllerFor('address');
+
+  TextEditingController _controllerFor(String field) =>
+      TextEditingController(text: widget.participant?[field]?.toString() ?? '');
+
+  bool get _isEditing => widget.participant != null;
+
+  void _showMessage(String text) =>
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(text)));
+
+  Future<void> _save() async {
+    final name = _nameController.text.trim();
+    if (name.isEmpty) {
+      _showMessage(s.enterParticipantName);
+      return;
+    }
+    setState(() => _saving = true);
+    final error = await _submit(name);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.of(context).pop(true);
+      return;
+    }
+    setState(() => _saving = false);
+    _showMessage(error);
+  }
+
+  /// Null when saved, else what went wrong.
+  Future<String?> _submit(String name) async {
+    String? photoUrl;
+    final photo = _photoFile;
+    if (photo != null) {
+      switch (await _repo.uploadPhoto(photo.path)) {
+        case Success(:final data):
+          photoUrl = data;
+        case FailureResult(:final message):
+          return message;
+      }
+    }
+    final body = <String, dynamic>{'name': name, if (photoUrl != null) 'photo_url': photoUrl};
+    for (final (field, controller) in [
+      ('contact_no', _contactController),
+      ('phone', _phoneController),
+      ('address', _addressController),
+    ]) {
+      final value = controller.text.trim();
+      if (value.isNotEmpty) {
+        body[field] = value;
+      } else if (_isEditing) {
+        body[field] = null; // cleared
+      }
+    }
+    final Result<dynamic> result = _isEditing
+        ? await _repo.updateParticipant(widget.tournamentId, widget.participant!['id'].toString(), body)
+        : await _repo.addParticipant(widget.tournamentId, body);
+    return switch (result) {
+      Success() => null,
+      FailureResult(:final message) => message,
+    };
   }
 
   @override
@@ -53,6 +106,7 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -63,7 +117,7 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
           icon: const Icon(Icons.close_rounded, size: 22, color: AppColors.ink),
           onPressed: () => Navigator.of(context).pop(),
         ),
-        title: Text(widget.initialName != null ? 'Edit participant' : 'Add participant', style: AppTextStyles.h3),
+        title: Text(_isEditing ? s.editParticipant : s.addParticipant, style: AppTextStyles.h3),
         centerTitle: true,
       ),
       body: SafeArea(
@@ -93,13 +147,11 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
                               border: Border.all(color: AppColors.line),
                             ),
                             clipBehavior: Clip.antiAlias,
-                            child: _photoFile != null
-                                ? Image.file(_photoFile!, fit: BoxFit.cover)
-                                : const Icon(Icons.camera_alt_outlined, size: 36, color: AppColors.ink2),
+                            child: _photo(),
                           ),
                           const SizedBox(height: 8),
                           Text(
-                            _photoFile != null ? 'Change photo' : 'Add photo',
+                            _photoFile != null || _savedPhotoUrl.isNotEmpty ? s.changePhoto : s.addPhoto,
                             style: AppTextStyles.captionBold.copyWith(color: AppColors.brand),
                           ),
                         ],
@@ -109,23 +161,23 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
 
                     // Name
                     _FormField(
-                      label: 'Name *',
+                      label: '${s.nameLabel} *',
                       child: TextField(
                         controller: _nameController,
                         style: AppTextStyles.bodyBold,
-                        decoration: _inputDecoration('Enter participant name'),
+                        decoration: _inputDecoration(s.participantNameHint),
                       ),
                     ),
                     const SizedBox(height: 18),
 
                     // Contact no
                     _FormField(
-                      label: 'Contact no · optional',
+                      label: s.contactOptional,
                       child: TextField(
                         controller: _contactController,
                         style: AppTextStyles.bodyBold,
                         decoration: _inputDecoration(
-                          'e.g. WhatsApp number',
+                          s.whatsAppNumberHint,
                           prefixIcon: const Icon(Icons.chat_bubble_outline_rounded, size: 18, color: AppColors.mut),
                         ),
                       ),
@@ -134,12 +186,12 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
 
                     // Phone
                     _FormField(
-                      label: 'Phone · optional',
+                      label: s.phoneOptional,
                       child: TextField(
                         controller: _phoneController,
                         style: AppTextStyles.bodyBold,
                         decoration: _inputDecoration(
-                          'Phone number',
+                          s.phoneNumber,
                           prefixIcon: const Icon(Icons.phone_outlined, size: 18, color: AppColors.mut),
                         ),
                       ),
@@ -148,12 +200,12 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
 
                     // Address
                     _FormField(
-                      label: 'Address · optional',
+                      label: s.addressOptional,
                       child: TextField(
                         controller: _addressController,
                         style: AppTextStyles.bodyBold,
                         decoration: _inputDecoration(
-                          'City / loft address',
+                          s.addressHint,
                           prefixIcon: const Icon(Icons.location_on_outlined, size: 18, color: AppColors.mut),
                         ),
                       ),
@@ -170,26 +222,29 @@ class _AddParticipantScreenState extends State<AddParticipantScreen> {
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
               child: AppButton(
-                text: 'Save participant',
+                text: _saving ? s.savingLabel : s.saveParticipant,
+                isLoading: _saving,
                 isFullWidth: true,
-                onPressed: () {
-                  final name = _nameController.text.trim();
-                  if (name.isNotEmpty) {
-                    widget.onSave?.call(
-                      name,
-                      _phoneController.text.trim(),
-                      _contactController.text.trim(),
-                      _addressController.text.trim(),
-                    );
-                  }
-                  Navigator.of(context).pop();
-                },
+                onPressed: _saving ? null : _save,
               ),
             ),
           ],
         ),
       ),
     );
+  }
+
+  String get _savedPhotoUrl =>
+      AppEnv.resolveMediaUrl(widget.participant?['photo_url']?.toString()) ?? '';
+
+  Widget _photo() {
+    const icon = Icon(Icons.camera_alt_outlined, size: 36, color: AppColors.ink2);
+    if (_photoFile != null) return Image.file(_photoFile!, fit: BoxFit.cover);
+    if (_savedPhotoUrl.isEmpty) return icon;
+    return Image.network(_savedPhotoUrl, fit: BoxFit.cover, errorBuilder: (_, e, __) {
+      AppLogger.image(_savedPhotoUrl, e);
+      return icon;
+    });
   }
 
   InputDecoration _inputDecoration(String hint, {Widget? prefixIcon}) {

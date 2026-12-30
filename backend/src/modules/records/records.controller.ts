@@ -1,5 +1,6 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { AuthUser, CurrentUser } from '../../shared/auth/decorators';
+import { Feature } from '../app-control/feature.guard';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { RecordUseCases } from './record.use-cases';
 import {
@@ -38,6 +39,7 @@ export class RecordsController {
     return toRecordDetail(r.value);
   }
 
+  @Feature('go_live', (body) => body?.privacy === 'live')
   @Post('me/records')
   async create(
     @CurrentUser() u: AuthUser,
@@ -52,6 +54,7 @@ export class RecordsController {
     return toRecord(r);
   }
 
+  @Feature('go_live')
   @Post('records/:id/go-live')
   async goLive(@Param('id') id: string, @CurrentUser() u: AuthUser) {
     const r = await this.uc.goLive(u.id, id);

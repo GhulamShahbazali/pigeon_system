@@ -11,6 +11,7 @@ import { NestFactory } from '@nestjs/core';
 import { Logger } from '@nestjs/common';
 import { AppModule } from '../../src/app.module';
 import { BotActivityService } from '../../src/modules/bots/services/bot-activity.service';
+import { BotTournamentService } from '../../src/modules/bots/services/bot-tournament.service';
 import { PrismaService } from '../../src/shared/prisma/prisma.service';
 
 const num = (k: string, d: number) => Number(process.env[k] ?? d);
@@ -23,6 +24,7 @@ async function main() {
   const app = await NestFactory.createApplicationContext(AppModule, { logger: ['error', 'warn'] });
 
   const bots = app.get(BotActivityService, { strict: false });
+  const tournaments = app.get(BotTournamentService, { strict: false });
   const prisma = app.get(PrismaService, { strict: false });
 
   const botRows = await prisma.user.findMany({
@@ -49,10 +51,10 @@ async function main() {
   }
   log.log(`Posts created: ${posts}/${nPosts}`);
 
-  // Tournaments (with participants + past-day flights → standings populate).
+  // Tournaments (announced; the engine adds participants and landings in time).
   let tours = 0;
   for (const botId of shuffle(botIds).slice(0, nTours)) {
-    if (await bots.doTournament(botId)) tours++;
+    if (await tournaments.announce(botId)) tours++;
   }
   log.log(`Tournaments created: ${tours}/${nTours}`);
 

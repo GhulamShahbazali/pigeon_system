@@ -2,9 +2,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../data/auth_repository.dart';
 import 'auth_event.dart';
 import 'auth_state.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class AuthBloc extends Bloc<AuthEvent, AuthState> {
   final AuthRepository _repo;
+
+  @override
+  void onChange(Change<AuthState> change) {
+    final next = change.nextState.status;
+    if (next != change.currentState.status) AppLogger.info('AUTH', next.name);
+    super.onChange(change);
+  }
 
   AuthBloc(this._repo) : super(const AuthState()) {
     on<AuthCheckRequestedEvent>((event, emit) async {
@@ -30,7 +39,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             emit(state.copyWith(status: AuthStatus.unauthenticated));
             break;
         }
-      } catch (e) {
+      } catch (e, stack) {
+        AppLogger.error('AUTH', 'session check failed', e, stack);
         emit(state.copyWith(status: AuthStatus.unauthenticated));
       }
     });
@@ -56,7 +66,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
             break;
         }
       } catch (e) {
-        emit(state.copyWith(status: AuthStatus.error, errorMessage: e.toString()));
+        emit(state.copyWith(status: AuthStatus.error, errorMessage: e.toString().replaceFirst('Exception: ', '')));
       }
     });
 
@@ -66,7 +76,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthAppleSignInRequestedEvent>((event, emit) {
       emit(state.copyWith(
         status: AuthStatus.error,
-        errorMessage: 'Apple sign-in is not enabled yet.',
+        errorMessage: AppStrings.current.appleNotEnabled,
       ));
     });
 
@@ -84,8 +94,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
           username: event.username,
           language: event.language,
         ));
-      } catch (e) {
-        emit(state.copyWith(status: AuthStatus.error, errorMessage: e.toString()));
+      } catch (e, stack) {
+        AppLogger.error('AUTH', 'profile setup failed', e, stack);
+        emit(state.copyWith(status: AuthStatus.error, errorMessage: e.toString().replaceFirst('Exception: ', '')));
       }
     });
 

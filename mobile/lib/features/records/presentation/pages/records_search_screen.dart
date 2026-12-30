@@ -55,7 +55,7 @@ class _LiveFlyerRow extends StatelessWidget {
         ),
         clipBehavior: Clip.antiAlias,
         child: InkWell(
-          onTap: () => context.push('/records/live/${record.id}?loftName=${Uri.encodeQueryComponent("$name's loft")}'),
+          onTap: () => context.push('/records/live/${record.id}?loftName=${Uri.encodeQueryComponent(s.loftOf(name))}'),
           child: Padding(
             padding: const EdgeInsets.all(12),
             child: Row(

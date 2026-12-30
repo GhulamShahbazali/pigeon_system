@@ -7,9 +7,12 @@ import '../../../../core/widgets/app_button.dart';
 
 import 'dart:io';
 import '../../../../core/widgets/image_picker_helper.dart';
+import '../../../../config/env/app_env.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/result/result.dart';
 import '../../data/tournaments_repository.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class CreateTournamentScreen extends StatefulWidget {
   final bool isEditing;
@@ -23,6 +26,7 @@ class CreateTournamentScreen extends StatefulWidget {
   final String? initialEndTime;
   final String? initialStartDate;
   final String? initialContact;
+  final String? initialCoverUrl;
 
   const CreateTournamentScreen({
     super.key,
@@ -37,6 +41,7 @@ class CreateTournamentScreen extends StatefulWidget {
     this.initialEndTime,
     this.initialStartDate,
     this.initialContact,
+    this.initialCoverUrl,
   });
 
   @override
@@ -44,6 +49,8 @@ class CreateTournamentScreen extends StatefulWidget {
 }
 
 class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
+  AppStrings get s => AppStrings.current;
+
   File? _coverFile;
   late int _days;
   late int _pigeons;
@@ -61,11 +68,6 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
   DateTime _startDate = DateTime.now().add(const Duration(days: 1));
   TimeOfDay _flyTime = const TimeOfDay(hour: 6, minute: 0);
   TimeOfDay _endTime = const TimeOfDay(hour: 18, minute: 0);
-
-  static const List<String> _months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
-  ];
 
   @override
   void initState() {
@@ -113,7 +115,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     return TimeOfDay(hour: h, minute: mi);
   }
 
-  String _formatDate(DateTime d) => '${d.day} ${_months[d.month - 1]} ${d.year}';
+  String _formatDate(DateTime d) => '${s.dayMonth(d)} ${d.year}';
 
   String _format12(TimeOfDay t) {
     final hour = t.hourOfPeriod == 0 ? 12 : t.hourOfPeriod;
@@ -164,7 +166,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
       lastDate: DateTime.now().add(const Duration(days: 365)),
     );
     if (picked != null) {
-      final formatted = '${picked.day} ${_months[picked.month - 1]} ${picked.year}';
+      final formatted = _formatDate(picked);
       setState(() {
         _startDate = picked;
         _startDateController.text = formatted;
@@ -176,7 +178,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     final title = _titleController.text.trim();
     if (title.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter tournament title')),
+        SnackBar(content: Text(s.enterTournamentTitle)),
       );
       return;
     }
@@ -214,6 +216,20 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
 
     setState(() => _isCreating = true);
 
+    final cover = _coverFile;
+    if (cover != null) {
+      final upload = await _tournamentsRepo.uploadPhoto(cover.path);
+      if (!mounted) return;
+      switch (upload) {
+        case Success(:final data):
+          payload['cover_url'] = data;
+        case FailureResult(:final message):
+          ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
+          setState(() => _isCreating = false);
+          return;
+      }
+    }
+
     if (widget.isEditing) {
       await _handleUpdate(payload);
       return;
@@ -237,7 +253,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
       if (createdId.isEmpty) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Failed to retrieve created tournament ID')),
+            SnackBar(content: Text(s.tournamentNotOpened)),
           );
           setState(() => _isCreating = false);
         }
@@ -246,14 +262,15 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Tournament created! Now add participants.')),
+          SnackBar(content: Text(s.tournamentCreated)),
         );
         context.pushReplacement('/tournaments/detail/$createdId?isOwner=true');
       }
-    } catch (e) {
+    } catch (e, stack) {
+      AppLogger.error('TOURNAMENT', 'could not save', e, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
+          SnackBar(content: Text(s.errorWith(e))),
         );
         setState(() => _isCreating = false);
       }
@@ -265,7 +282,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
     if (id.isEmpty) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Missing tournament id')),
+          SnackBar(content: Text(s.tournamentMissing)),
         );
         setState(() => _isCreating = false);
       }
@@ -280,21 +297,41 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
         return;
       }
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Tournament updated')),
+        SnackBar(content: Text(s.tournamentUpdated)),
       );
       Navigator.of(context).pop(true); // signal the detail screen to reload
-    } catch (e) {
+    } catch (e, stack) {
+      AppLogger.error('TOURNAMENT', 'could not save', e, stack);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: ${e.toString()}')),
+          SnackBar(content: Text(s.errorWith(e))),
         );
         setState(() => _isCreating = false);
       }
     }
   }
 
+  String get _savedCoverUrl => AppEnv.resolveMediaUrl(widget.initialCoverUrl) ?? '';
+  bool get _hasCover => _coverFile != null || _savedCoverUrl.isNotEmpty;
+
+  Widget _coverThumbnail() {
+    if (_coverFile != null) return Image.file(_coverFile!, fit: BoxFit.cover);
+    if (_savedCoverUrl.isNotEmpty) {
+      return Image.network(
+        _savedCoverUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, e, __) {
+          AppLogger.image(_savedCoverUrl, e);
+          return const Icon(Icons.image_outlined, color: AppColors.mut, size: 28);
+        },
+      );
+    }
+    return const Icon(Icons.flight_takeoff_rounded, color: Colors.white, size: 28);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -305,7 +342,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
           icon: const Icon(Icons.arrow_back_ios_new_rounded, size: 20, color: AppColors.ink),
           onPressed: () => Navigator.of(context).maybePop(),
         ),
-        title: Text(widget.isEditing ? 'Edit Tournament' : 'New Tournament', style: AppTextStyles.h3),
+        title: Text(widget.isEditing ? s.editTournament : s.newTournament, style: AppTextStyles.h3),
         centerTitle: true,
         actions: [
           if (widget.isEditing)
@@ -313,7 +350,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
               padding: const EdgeInsets.only(right: 20),
               child: Center(
                 child: Text(
-                  'Save',
+                  s.save,
                   style: AppTextStyles.caption.copyWith(
                     fontWeight: FontWeight.w700,
                     color: AppColors.brand,
@@ -333,7 +370,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     // Cover picker
-                    Text('Cover image · optional', style: AppTextStyles.labelUppercase),
+                    Text(s.coverOptional, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     InkWell(
                       onTap: () async {
@@ -356,13 +393,11 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                               width: 64,
                               height: 64,
                               decoration: BoxDecoration(
-                                gradient: _coverFile == null ? AppColors.duskMesh : null,
+                                gradient: _hasCover ? null : AppColors.duskMesh,
                                 borderRadius: BorderRadius.circular(12),
                               ),
                               clipBehavior: Clip.antiAlias,
-                              child: _coverFile != null
-                                  ? Image.file(_coverFile!, fit: BoxFit.cover)
-                                  : const Icon(Icons.flight_takeoff_rounded, color: Colors.white, size: 28),
+                              child: _coverThumbnail(),
                             ),
                             const SizedBox(width: 14),
                             Expanded(
@@ -370,14 +405,14 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
                                   Text(
-                                    _coverFile != null ? 'Cover photo selected' : 'Add a cover photo',
+                                    _hasCover ? s.coverSelected : s.addCover,
                                     style: AppTextStyles.bodyBold,
                                   ),
                                   const SizedBox(height: 2),
                                   Text(
-                                    _coverFile != null
-                                        ? 'Tap to change photo'
-                                        : 'No photo? A gradient cover is used.',
+                                    _hasCover
+                                        ? s.tapToChangePhoto
+                                        : s.noCoverHint,
                                     style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                                   ),
                                 ],
@@ -392,9 +427,9 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                                 boxShadow: AppShadows.xs,
                               ),
                               child: Icon(
-                                _coverFile != null ? Icons.check_circle_rounded : Icons.camera_alt_outlined,
+                                _hasCover ? Icons.check_circle_rounded : Icons.camera_alt_outlined,
                                 size: 18,
-                                color: _coverFile != null ? AppColors.ok : AppColors.ink2,
+                                color: _hasCover ? AppColors.ok : AppColors.ink2,
                               ),
                             ),
                           ],
@@ -404,7 +439,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     const SizedBox(height: 20),
 
                     // Title
-                    Text('Title', style: AppTextStyles.labelUppercase),
+                    Text(s.titleLabel, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _titleController,
@@ -426,14 +461,14 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     const SizedBox(height: 20),
 
                     // Rules
-                    Text('Rules', style: AppTextStyles.labelUppercase),
+                    Text(s.rules, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _rulesController,
                       maxLines: 3,
                       style: AppTextStyles.body,
                       decoration: InputDecoration(
-                        hintText: 'Describe the tournament rules…',
+                        hintText: s.rulesHint,
                         hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
                         fillColor: AppColors.card,
                         filled: true,
@@ -457,7 +492,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('No. of days', style: AppTextStyles.labelUppercase),
+                              Text(s.numberOfDays, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _StepperBox(
                                 value: _days,
@@ -472,7 +507,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Pigeons', style: AppTextStyles.labelUppercase),
+                              Text(s.pigeons, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _StepperBox(
                                 value: _pigeons,
@@ -487,7 +522,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     const SizedBox(height: 20),
 
                     // Schedule
-                    Text('Schedule', style: AppTextStyles.labelUppercase),
+                    Text(s.scheduleLabel, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     Container(
                       padding: const EdgeInsets.all(4),
@@ -500,14 +535,14 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                         children: [
                           Expanded(
                             child: _ScheduleTab(
-                              title: 'Every day',
+                              title: s.everyDay,
                               isSelected: _scheduleIndex == 0,
                               onTap: () => setState(() => _scheduleIndex = 0),
                             ),
                           ),
                           Expanded(
                             child: _ScheduleTab(
-                              title: 'Alternate days',
+                              title: s.alternateDays,
                               isSelected: _scheduleIndex == 1,
                               onTap: () => setState(() => _scheduleIndex = 1),
                             ),
@@ -524,7 +559,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Fly time', style: AppTextStyles.labelUppercase),
+                              Text(s.flyTimeLabel, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _ReadOnlyPicker(
                                 icon: Icons.access_time_rounded,
@@ -539,7 +574,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                           child: Column(
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Text('Ending time', style: AppTextStyles.labelUppercase),
+                              Text(s.endingTime, style: AppTextStyles.labelUppercase),
                               const SizedBox(height: 8),
                               _ReadOnlyPicker(
                                 icon: Icons.access_time_rounded,
@@ -554,7 +589,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     const SizedBox(height: 20),
 
                     // Start date
-                    Text('Start date', style: AppTextStyles.labelUppercase),
+                    Text(s.startDate, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     _ReadOnlyPicker(
                       icon: Icons.calendar_today_rounded,
@@ -564,7 +599,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     const SizedBox(height: 20),
 
                     // Contact number
-                    Text('Your contact number', style: AppTextStyles.labelUppercase),
+                    Text(s.yourContactNumber, style: AppTextStyles.labelUppercase),
                     const SizedBox(height: 8),
                     TextField(
                       controller: _contactController,
@@ -586,7 +621,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                     ),
                     const SizedBox(height: 6),
                     Text(
-                      'Shown on the tournament — people reach you on WhatsApp or call.',
+                      s.contactNumberHint,
                       style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                     ),
                     const SizedBox(height: 24),
@@ -601,7 +636,7 @@ class _CreateTournamentScreenState extends State<CreateTournamentScreen> {
                 border: Border(top: BorderSide(color: AppColors.line)),
               ),
               child: AppButton(
-                text: widget.isEditing ? 'Save Changes' : 'Create tournament',
+                text: widget.isEditing ? s.saveChanges : s.createTournamentAction,
                 icon: widget.isEditing ? Icons.check_rounded : Icons.check_rounded,
                 isLoading: _isCreating,
                 isFullWidth: true,

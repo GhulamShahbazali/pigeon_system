@@ -8,6 +8,8 @@ import '../../../../core/widgets/image_picker_helper.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_event.dart';
 import '../bloc/auth_state.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/localization/locale_cubit.dart';
 
 class ProfileSetupScreen extends StatefulWidget {
   final VoidCallback onContinue;
@@ -19,8 +21,9 @@ class ProfileSetupScreen extends StatefulWidget {
 }
 
 class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
+  AppStrings get s => AppStrings.current;
+
   File? _selectedImage;
-  String selectedLanguage = 'English';
   late final TextEditingController nameController;
   late final TextEditingController usernameController;
 
@@ -60,12 +63,13 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
         backgroundColor: AppColors.card,
         title: Text(
-          'Set up your profile',
+          s.setUpProfile,
           style: AppTextStyles.sectionTitle,
         ),
         centerTitle: true,
@@ -119,45 +123,45 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
                       // Name field
                       Text(
-                        'NAME',
+                        s.nameLabel.toUpperCase(),
                         style: AppTextStyles.overline,
                       ),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: nameController,
                         style: AppTextStyles.bodyBold,
-                        decoration: const InputDecoration(
-                          hintText: 'Your full name',
+                        decoration: InputDecoration(
+                          hintText: s.yourFullName,
                         ),
                       ),
                       const SizedBox(height: 18),
 
                       // Username field
                       Text(
-                        'USERNAME',
+                        s.usernameLabel.toUpperCase(),
                         style: AppTextStyles.overline,
                       ),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: usernameController,
                         style: AppTextStyles.bodyBold,
-                        decoration: const InputDecoration(
+                        decoration: InputDecoration(
                           prefixText: '@',
-                          hintText: 'username',
+                          hintText: s.usernameLabel,
                         ),
                       ),
                       const SizedBox(height: 18),
 
                       // Language chips
                       Text(
-                        'LANGUAGE',
+                        s.language.toUpperCase(),
                         style: AppTextStyles.overline,
                       ),
                       const SizedBox(height: 10),
                       Wrap(
                         spacing: 8,
                         children: languages.map((lang) {
-                          final isSelected = selectedLanguage == lang['label'];
+                          final isSelected = context.read<LocaleCubit>().state.code == lang['code'];
                           return ChoiceChip(
                             label: Text(
                               lang['label']!,
@@ -176,9 +180,7 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                               borderRadius: BorderRadius.circular(10),
                             ),
                             onSelected: (val) {
-                              setState(() {
-                                selectedLanguage = lang['label']!;
-                              });
+                              context.read<LocaleCubit>().setLanguage(AppLanguage.fromCode(lang['code']!));
                             },
                           );
                         }).toList(),
@@ -195,14 +197,14 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
                     widget.onContinue();
                   } else if (state.status == AuthStatus.error) {
                     ScaffoldMessenger.of(context).showSnackBar(
-                      SnackBar(content: Text(state.errorMessage ?? 'Setup failed')),
+                      SnackBar(content: Text(state.errorMessage ?? s.setupFailed)),
                     );
                   }
                 },
                 builder: (context, state) {
                   final isLoading = state.status == AuthStatus.loading;
                   return AppButton(
-                    text: isLoading ? 'Saving…' : 'Continue',
+                    text: isLoading ? s.savingLabel : s.continueAction,
                     onPressed: isLoading
                         ? () {}
                         : () {
@@ -214,27 +216,22 @@ class _ProfileSetupScreenState extends State<ProfileSetupScreen> {
 
                             if (name.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please enter your name')),
+                                SnackBar(content: Text(s.enterYourName)),
                               );
                               return;
                             }
                             if (username.isEmpty) {
                               ScaffoldMessenger.of(context).showSnackBar(
-                                const SnackBar(content: Text('Please enter a username')),
+                                SnackBar(content: Text(s.enterUsername)),
                               );
                               return;
                             }
-
-                            final selectedEntry = languages.firstWhere(
-                              (l) => l['label'] == selectedLanguage,
-                              orElse: () => {'code': 'en'},
-                            );
 
                             context.read<AuthBloc>().add(
                                   AuthProfileSubmittedEvent(
                                     name: name,
                                     username: username,
-                                    language: selectedEntry['code'] ?? 'en',
+                                    language: context.read<LocaleCubit>().state.code,
                                   ),
                                 );
                           },

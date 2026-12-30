@@ -146,4 +146,10 @@ class PostsRepository {
   Future<Result<void>> sharePost(String id) async {
     return _apiClient.post<void>('/posts/$id/share');
   }
+
+  /// Keeps the post out of my feed from now on.
+  Future<Result<void>> hidePost(String id) => _apiClient.post<void>('/posts/$id/hide');
+
+  Future<Result<void>> reportPost(String id, String reason) =>
+      _apiClient.post<void>('/posts/$id/report', data: {'reason': reason});
 }

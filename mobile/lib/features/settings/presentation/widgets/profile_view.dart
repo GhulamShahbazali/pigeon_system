@@ -9,6 +9,7 @@ import '../../../posts/data/posts_repository.dart';
 import '../../../records/data/records_repository.dart';
 import '../../../tournaments/data/models/tournament_card_model.dart';
 import '../../../tournaments/presentation/widgets/tournament_phase_tag.dart';
+import '../../../../core/logging/app_logger.dart';
 
 /// 1234 → "1.2K", 2500000 → "2.5M".
 String compactCount(int n) {
@@ -480,7 +481,10 @@ class _CoverCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             if (hasImage)
-              Image.network(url, fit: BoxFit.cover, errorBuilder: (_, __, ___) => watermark)
+              Image.network(url, fit: BoxFit.cover, errorBuilder: (_, e, __) {
+                AppLogger.image(url, e);
+                return watermark;
+              })
             else
               watermark,
             if (hasImage)
@@ -538,7 +542,7 @@ class _ViewsAndLikes extends StatelessWidget {
   Widget build(BuildContext context) {
     final style = AppTextStyles.captionBold.copyWith(color: color);
     return Semantics(
-      label: '$views views, $likes likes',
+      label: AppStrings.of(context).viewsAndLikes(views, likes),
       excludeSemantics: true,
       child: FittedBox(
         fit: BoxFit.scaleDown,

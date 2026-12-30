@@ -6,6 +6,8 @@ import '../../../core/network/api_client.dart';
 import '../../../core/local_storage/secure_storage_service.dart';
 import '../../../core/notifications/push_notification_service.dart';
 import '../../../config/env/app_env.dart';
+import '../../../core/localization/app_strings.dart';
+import '../../../core/logging/app_logger.dart';
 
 /// Outcome of a Google sign-in attempt.
 enum AuthOutcomeType { authenticated, onboarding, cancelled }
@@ -31,30 +33,26 @@ class AuthRepository {
 
   Future<AuthOutcome> signInWithGoogle() async {
     try {
-      print('[AuthRepository] Starting GoogleSignIn.signIn()...');
+      AppLogger.info('AUTH', 'Google sign-in started');
       final gUser = await _google.signIn();
       if (gUser == null) {
-        print('[AuthRepository] GoogleSignIn cancelled by user');
+        AppLogger.info('AUTH', 'Google sign-in cancelled');
         return const AuthOutcome(AuthOutcomeType.cancelled);
       }
-      print('[AuthRepository] Google user selected: ${gUser.email}, displayName: ${gUser.displayName}');
 
       final gAuth = await gUser.authentication;
-      print('[AuthRepository] Got google tokens: idToken=${gAuth.idToken != null}, accessToken=${gAuth.accessToken != null}');
+      AppLogger.info('AUTH', 'Google account chosen · idToken=${gAuth.idToken != null} accessToken=${gAuth.accessToken != null}');
       final credential = GoogleAuthProvider.credential(
         idToken: gAuth.idToken,
         accessToken: gAuth.accessToken,
       );
-      print('[AuthRepository] Signing in to Firebase with Google credential...');
       final userCred = await FirebaseAuth.instance.signInWithCredential(credential);
-      print('[AuthRepository] Firebase user uid: ${userCred.user?.uid}');
+      AppLogger.info('AUTH', 'Firebase sign-in done');
       final idToken = await userCred.user?.getIdToken();
       if (idToken == null) throw Exception('Could not get Firebase ID token');
-      print('[AuthRepository] Got Firebase idToken (length: ${idToken.length})');
 
       final deviceId = await _storage.getOrCreateDeviceId();
       final fcmToken = await PushNotificationService.getToken();
-      print('[AuthRepository] Posting to backend /auth/session with fcmToken=$fcmToken...');
       final res = await _api.post<Map<String, dynamic>>(
         '/auth/session',
         data: {
@@ -68,23 +66,19 @@ class AuthRepository {
       );
 
       if (!res.isSuccess) {
-        final err = (res as dynamic).message ?? 'Sign-in failed';
-        print('[AuthRepository] Backend /auth/session error: $err');
+        final err = (res as dynamic).message ?? AppStrings.current.signInFailed;
         throw Exception(err);
       }
       final data = (res as dynamic).data as Map<String, dynamic>;
-      print('[AuthRepository] Backend session response: $data');
 
       if (data['onboarding_required'] == true) {
-        print('[AuthRepository] User requires onboarding. Saving temp_token...');
         await _storage.saveToken(data['temp_token'] as String);
         return AuthOutcome(AuthOutcomeType.onboarding, email: gUser.email, name: gUser.displayName);
       }
-      print('[AuthRepository] User existing session authenticated. Saving session_token...');
       await _storage.saveToken(data['session_token'] as String);
       return const AuthOutcome(AuthOutcomeType.authenticated);
     } catch (e, st) {
-      print('[AuthRepository] ERROR in signInWithGoogle: $e\n$st');
+      AppLogger.error('AUTH', 'sign-in failed', e, st);
       rethrow;
     }
   }
@@ -105,6 +99,7 @@ class AuthRepository {
         'device_id': deviceId,
         'device_type': 'android',
         'fcm_token': fcmToken,
+        'app_version': AppEnv.appVersion,
       },
       fromJson: (d) => (d as Map).cast<String, dynamic>(),
     );
@@ -135,7 +130,7 @@ class AuthRepository {
       // If user was previously logged in on this device, Firebase currentUser persists natively!
       final fbUser = FirebaseAuth.instance.currentUser;
       if (fbUser != null) {
-        print('[AuthRepository] Silent restore from Firebase user: ${fbUser.email}');
+        AppLogger.info('AUTH', 'no valid session on this phone · restoring from Firebase');
         final idToken = await fbUser.getIdToken();
         if (idToken != null) {
           final deviceId = await _storage.getOrCreateDeviceId();
@@ -171,8 +166,8 @@ class AuthRepository {
           }
         }
       }
-    } catch (e) {
-      print('[AuthRepository] checkSession error: $e');
+    } catch (e, st) {
+      AppLogger.error('AUTH', 'could not restore the session', e, st);
     }
 
     return const AuthOutcome(AuthOutcomeType.cancelled);
@@ -201,17 +196,27 @@ class AuthRepository {
       if (exp is! num) return true; // no exp claim → let the server decide
       final expiryMs = exp.toInt() * 1000;
       return DateTime.now().millisecondsSinceEpoch < (expiryMs - 10000);
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('AUTH', 'saved token is malformed', e);
       return false;
     }
   }
 
   Future<void> signOut() async {
+    // Remove this device first, while the token still works, so the old
+    // account's pushes stop arriving here. Offline or slow: sign out anyway.
+    try {
+      await _api.delete<void>('/auth/session/current').timeout(const Duration(seconds: 6));
+    } catch (e) {
+      AppLogger.warn('AUTH', 'server did not confirm the logout', e);
+    }
+    _onSignedOut?.call();
+    await _storage.clearSession();
     try {
       await _google.signOut();
       await FirebaseAuth.instance.signOut();
-    } catch (_) {}
-    _onSignedOut?.call();
-    await _storage.clearSession();
+    } catch (e) {
+      AppLogger.warn('AUTH', 'Google/Firebase sign-out failed', e);
+    }
   }
 }

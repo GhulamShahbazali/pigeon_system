@@ -81,6 +81,27 @@ class TournamentsRepository {
     );
   }
 
+  Future<Result<void>> deleteTournament(String tournamentId) =>
+      _apiClient.delete<void>('/tournaments/$tournamentId');
+
+  /// Uploads a cover or participant photo; the returned path goes into
+  /// `cover_url` / `photo_url`.
+  Future<Result<String>> uploadPhoto(String filePath) => _apiClient.upload<String>(
+        '/media',
+        filePath: filePath,
+        fromJson: (d) => (d as Map<String, dynamic>)['url']?.toString() ?? '',
+      );
+
+  Future<Result<void>> updateParticipant(
+    String tournamentId,
+    String participantId,
+    Map<String, dynamic> body,
+  ) =>
+      _apiClient.patch<void>('/tournaments/$tournamentId/participants/$participantId', data: body);
+
+  Future<Result<void>> removeParticipant(String tournamentId, String participantId) =>
+      _apiClient.delete<void>('/tournaments/$tournamentId/participants/$participantId');
+
   Future<Result<Map<String, dynamic>>> addParticipant(String tournamentId, Map<String, dynamic> body) async {
     return _apiClient.post<Map<String, dynamic>>(
       '/tournaments/$tournamentId/participants',

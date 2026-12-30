@@ -17,6 +17,11 @@ export class EmitService {
     this.server?.to(`user:${userId}`).emit(event, payload);
   }
 
+  /** Everyone who has the app open. */
+  toAll(event: string, payload: unknown): void {
+    this.server?.emit(event, payload);
+  }
+
   toRoom(room: string, event: string, payload: unknown): void {
     this.server?.to(room).emit(event, payload);
   }

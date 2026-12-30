@@ -58,6 +58,7 @@ export class PrismaRecordRepository {
       status: 'open' as const,
       deletedAt: null,
       wentLiveAt: { gte: liveCutoff },
+      user: { contentHidden: false },
     };
     const include = { user: { select: { id: true, displayName: true, username: true, photoUrl: true } } };
 

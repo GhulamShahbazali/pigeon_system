@@ -3,7 +3,9 @@ import { TournamentsController } from './presentation/tournaments.controller';
 import {
   CreateTournamentUseCase,
   UpdateTournamentUseCase,
+  DeleteTournamentUseCase,
   AddParticipantUseCase,
+  ManageParticipantUseCase,
   RecordFlightUseCase,
   UpdateFlightUseCase,
   DeleteFlightUseCase,
@@ -18,7 +20,9 @@ import { TOURNAMENT_REPOSITORY } from './domain/tournament.repository';
   providers: [
     CreateTournamentUseCase,
     UpdateTournamentUseCase,
+    DeleteTournamentUseCase,
     AddParticipantUseCase,
+    ManageParticipantUseCase,
     RecordFlightUseCase,
     UpdateFlightUseCase,
     DeleteFlightUseCase,
@@ -27,6 +31,7 @@ import { TOURNAMENT_REPOSITORY } from './domain/tournament.repository';
     { provide: TOURNAMENT_REPOSITORY, useClass: PrismaTournamentRepository },
   ],
   exports: [
+    TOURNAMENT_REPOSITORY,
     CreateTournamentUseCase,
     AddParticipantUseCase,
     RecordFlightUseCase,

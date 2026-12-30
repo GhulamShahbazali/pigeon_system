@@ -15,7 +15,6 @@ const ActionSchema = z.object({
   action: z.enum(['dismiss', 'hide', 'remove', 'block']),
   note: z.string().max(500).optional(),
 });
-const SuspendSchema = z.object({ reason: z.string().max(500).optional(), suspended_until: z.string().datetime().optional() });
 // T15: only cosmetic/contact fields are editable; schedule fields stay locked.
 const EditTournamentSchema = z.object({
   title: z.string().min(1).max(120).optional(),
@@ -55,27 +54,6 @@ export class ModerationController {
   @HttpCode(204)
   action(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodValidationPipe(ActionSchema)) b: any) {
     return this.svc.actionReport(u.id, id, b.action, b.note);
-  }
-
-  @Roles('superadmin')
-  @Get('admin/users')
-  async users(@Query('q') q?: string, @Query('offset') o?: string, @Query('limit') l?: string) {
-    const { data, total } = await this.svc.listUsers(q, num(o, 0), num(l, 50));
-    return { data, meta: { offset: num(o, 0), limit: num(l, 50), total } };
-  }
-
-  @Roles('superadmin')
-  @Post('admin/users/:id/suspend')
-  @HttpCode(204)
-  suspend(@CurrentUser() u: AuthUser, @Param('id') id: string, @Body(new ZodValidationPipe(SuspendSchema)) b: any) {
-    return this.svc.suspend(u.id, id, b.reason, b.suspended_until ? new Date(b.suspended_until) : undefined);
-  }
-
-  @Roles('superadmin')
-  @Post('admin/users/:id/unsuspend')
-  @HttpCode(204)
-  unsuspend(@CurrentUser() u: AuthUser, @Param('id') id: string) {
-    return this.svc.unsuspend(u.id, id);
   }
 
   @Roles('superadmin')

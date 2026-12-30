@@ -25,7 +25,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
   bool _isPublishing = false;
 
   // Real author (loaded from the signed-in user's profile), not a placeholder.
-  String _authorName = 'You';
+  String _authorName = AppStrings.current.you;
   String? _authorPhotoUrl;
 
   @override
@@ -79,7 +79,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       } else {
         setState(() => _isPublishing = false);
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text((up as dynamic).message ?? 'Image upload failed')),
+          SnackBar(content: Text((up as dynamic).message ?? AppStrings.current.photoUploadFailed)),
         );
         return;
       }
@@ -92,7 +92,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
       Navigator.of(context).pop(true); // caller reloads so the new post shows
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text((res as dynamic).message ?? 'Could not publish post')),
+        SnackBar(content: Text((res as dynamic).message ?? AppStrings.current.postNotPublished)),
       );
     }
   }

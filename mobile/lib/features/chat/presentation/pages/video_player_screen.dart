@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:video_player/video_player.dart';
 import '../../../../core/theme/app_colors.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 /// Minimal full-screen player for a chat video message.
 class VideoPlayerScreen extends StatefulWidget {
@@ -12,6 +14,8 @@ class VideoPlayerScreen extends StatefulWidget {
 }
 
 class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
+  AppStrings get s => AppStrings.current;
+
   VideoPlayerController? _controller;
   bool _ready = false;
   String? _error;
@@ -36,7 +40,8 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
       });
       await c.play();
     } catch (e) {
-      if (mounted) setState(() => _error = 'Could not play this video.');
+      AppLogger.error('VIDEO', 'could not play ${widget.url}', e);
+      if (mounted) setState(() => _error = s.videoNotPlayable);
     }
   }
 
@@ -48,6 +53,7 @@ class _VideoPlayerScreenState extends State<VideoPlayerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppStrings.of(context); // rebuild when the language changes
     final c = _controller;
     return Scaffold(
       backgroundColor: Colors.black,

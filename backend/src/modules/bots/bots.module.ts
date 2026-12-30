@@ -6,6 +6,7 @@ import { RecordsModule } from '../records/records.module';
 import { BotsAdminController } from './presentation/bots-admin.controller';
 import { BotsAdminService } from './services/bots-admin.service';
 import { BotActivityService } from './services/bot-activity.service';
+import { BotTournamentService } from './services/bot-tournament.service';
 import { BotEngine } from './services/bot-engine';
 import { BotEngineBootstrap } from './services/bot-engine.bootstrap';
 import { ContentProvider } from './data/content.provider';
@@ -20,6 +21,7 @@ import { BOT_CONFIG_REPOSITORY, BOT_ROSTER_REPOSITORY, BOT_STATE, CONTENT_PROVID
   providers: [
     BotsAdminService,
     BotActivityService,
+    BotTournamentService,
     BotEngine,
     BotEngineBootstrap,
     { provide: CONTENT_PROVIDER, useClass: ContentProvider },

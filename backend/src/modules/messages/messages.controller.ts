@@ -1,6 +1,7 @@
 import { Body, Controller, Delete, Get, HttpCode, Param, Post, Query } from '@nestjs/common';
 import { z } from 'zod';
 import { AuthUser, CurrentUser } from '../../shared/auth/decorators';
+import { Feature } from '../app-control/feature.guard';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { mediaUrl } from '../../shared/validation/media-url';
 import { MessageUseCases } from './message.use-cases';
@@ -37,6 +38,12 @@ export class MessagesController {
     return { data: await this.uc.inbox(u.id, lim(l)) };
   }
 
+  /** How many conversations have unread messages (the dot on the home header). */
+  @Get('conversations/unread-count')
+  async unread(@CurrentUser() u: AuthUser) {
+    return { unread_count: await this.uc.unreadCount(u.id) };
+  }
+
   @Get('conversations/requests')
   async requests(@CurrentUser() u: AuthUser) {
     return { data: await this.uc.requests(u.id) };
@@ -55,6 +62,7 @@ export class MessagesController {
     return { data: await this.uc.messages(id, u.id, lim(l)) };
   }
 
+  @Feature('chat')
   @Post('messages')
   async send(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(SendSchema)) b: any) {
     return this.uc.send(u.id, b);

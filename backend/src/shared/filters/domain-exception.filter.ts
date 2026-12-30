@@ -24,6 +24,14 @@ export class DomainExceptionFilter implements ExceptionFilter {
       exception instanceof DomainError ? exception : translatePrismaError(exception);
 
     if (domain) {
+      const fields = domain.details?.fields;
+      // Read by the request log line (see requestLine).
+      (req as any).failure =
+        `${domain.code}: ${domain.message}` + (fields ? ` ${JSON.stringify(fields)}` : '');
+      // Translated database errors lose their cause in the response; keep it here.
+      if (domain !== exception) {
+        this.logger.warn(`Database error [${requestId}]: ${(exception as Error).message}`);
+      }
       if (domain.httpStatus === 429 && (domain as any).retryAfterSeconds) {
         res.setHeader('Retry-After', String((domain as any).retryAfterSeconds));
       }
@@ -41,6 +49,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     if (exception instanceof HttpException) {
       const status = exception.getStatus();
       const body = exception.getResponse() as any;
+      (req as any).failure = exception.message;
       res.status(status).json({
         error: {
           code: body?.code ?? 'error',
@@ -52,6 +61,7 @@ export class DomainExceptionFilter implements ExceptionFilter {
     }
 
     // Unexpected — hide internals, log for Sentry.
+    (req as any).failure = `internal_error: ${(exception as Error)?.message}`;
     this.logger.error(
       `Unhandled error [${requestId}] ${req.method} ${req.url}: ${(exception as Error)?.message}`,
       (exception as Error)?.stack,

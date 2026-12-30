@@ -4,33 +4,47 @@ import { useEffect, useState } from 'react';
 import { usePathname, useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { clearToken, getToken } from '@/lib/api';
+import { Icon, type IconName } from './ui';
 
-const NAV = [
-  { href: '/bots', icon: '🤖', label: 'Bots / Liveness' },
-  { href: '/tournaments', icon: '🏆', label: 'Tournaments' },
-  { href: '/users', icon: '👥', label: 'Users' },
+interface NavItem {
+  href: string;
+  icon: IconName;
+  label: string;
+  /** Kept in the bar at the bottom on a phone; the rest is behind "More". */
+  bar?: boolean;
+}
+
+const NAV: NavItem[] = [
+  { href: '/users', icon: 'users', label: 'Users', bar: true },
+  { href: '/posts', icon: 'posts', label: 'Posts', bar: true },
+  { href: '/tournaments', icon: 'tournaments', label: 'Tournaments', bar: true },
+  { href: '/bots', icon: 'bots', label: 'Bots', bar: true },
+  { href: '/app-control', icon: 'app', label: 'App control' },
 ];
 
-/** Shared admin shell: auth gate + sidebar (active item from the pathname). */
+/** Shared admin shell: sign-in gate, side menu (icons only on a tablet) and a bottom bar on a phone. */
 export default function Shell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
   const [ready, setReady] = useState(false);
+  const [more, setMore] = useState(false);
 
   useEffect(() => {
     if (!getToken()) router.replace('/login');
     else setReady(true);
   }, [router]);
+  useEffect(() => setMore(false), [pathname]);
 
   if (!ready) return null;
 
-  function signOut() {
-    clearToken();
-    router.replace('/login');
-  }
+  const isOn = (n: NavItem) => pathname === n.href || pathname.startsWith(n.href + '/');
 
   return (
-    <div className="shell">
+    <div className={`shell ${more ? 'more' : ''}`}>
+      <div className="mobile-top">
+        <div className="logo">🕊️</div>PigeonFly admin
+      </div>
+      {more && <div className="scrim" onClick={() => setMore(false)} />}
       <aside className="side">
         <div className="brand">
           <div className="logo">🕊️</div>
@@ -39,23 +53,37 @@ export default function Shell({ children }: { children: React.ReactNode }) {
             <span>Admin Console</span>
           </div>
         </div>
-        {NAV.map((n) => {
-          const on = pathname === n.href || pathname.startsWith(n.href + '/');
-          return (
-            <Link key={n.href} href={n.href} className={`navitem ${on ? 'on' : ''}`}>
-              <span className="ic">{n.icon}</span> {n.label}
-            </Link>
-          );
-        })}
-        <div className="navitem" style={{ opacity: 0.45, cursor: 'default' }}>
-          <span className="ic">🚩</span> Moderation
-        </div>
+        {NAV.map((n) => (
+          <Link key={n.href} href={n.href} title={n.label} className={`navitem ${isOn(n) ? 'on' : ''}`} onClick={() => setMore(false)}>
+            <Icon name={n.icon} /> <span>{n.label}</span>
+          </Link>
+        ))}
         <div className="foot">
-          <div className="signout" onClick={signOut}>↩ Sign out</div>
-          <div style={{ padding: '8px 12px' }}>v0.1 · {process.env.NEXT_PUBLIC_API_BASE ?? 'localhost:3000/v1'}</div>
+          <button
+            type="button"
+            className="signout"
+            onClick={() => {
+              clearToken();
+              router.replace('/login');
+            }}
+          >
+            Sign out
+          </button>
         </div>
       </aside>
       <main className="main">{children}</main>
+      <nav className="mobile-bar">
+        {NAV.filter((n) => n.bar).map((n) => (
+          <Link key={n.href} href={n.href} className={isOn(n) ? 'on' : ''}>
+            <Icon name={n.icon} size={22} />
+            {n.label}
+          </Link>
+        ))}
+        <button type="button" className={NAV.some((n) => !n.bar && isOn(n)) ? 'on' : ''} aria-expanded={more} onClick={() => setMore(!more)}>
+          <Icon name="more" size={22} />
+          More
+        </button>
+      </nav>
     </div>
   );
 }

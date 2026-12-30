@@ -38,6 +38,14 @@ class ChatRepository {
     );
   }
 
+  /// How many conversations have unread messages.
+  Future<Result<int>> unreadCount() {
+    return _api.get<int>(
+      '/conversations/unread-count',
+      fromJson: (d) => ((d as Map)['unread_count'] as num).toInt(),
+    );
+  }
+
   /// My conversations whose other participant matches [q]. Rows carry no message
   /// preview or online state — take those from the inbox.
   Future<Result<List<ConversationModel>>> searchConversations(String q) {

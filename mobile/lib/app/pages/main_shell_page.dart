@@ -7,6 +7,7 @@ import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_text_styles.dart';
 import '../../core/localization/app_strings.dart';
 import '../../features/chat/data/chat_repository.dart';
+import '../../features/notifications/data/unread_badges.dart';
 import '../bloc/navigation_bloc.dart';
 import '../bloc/navigation_event.dart';
 import '../bloc/navigation_state.dart';
@@ -26,6 +27,7 @@ class MainShellPage extends StatefulWidget {
 class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserver {
   final SocketService _socket = sl<SocketService>();
   final ChatRepository _chatRepo = sl<ChatRepository>();
+  final UnreadBadges _unread = sl<UnreadBadges>();
 
   @override
   void initState() {
@@ -33,6 +35,10 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
     WidgetsBinding.instance.addObserver(this);
     // First login: the startup attempt had no token yet, so connect now.
     _socket.connect();
+    _unread
+      ..clear()
+      ..refresh();
+    _socket.onBellCount((_) => _unread.refreshNotifications());
     // Delivery receipts: whenever a message lands in my inbox — even if I'm not
     // viewing that chat — acknowledge delivery so the sender's tick turns
     // double-grey. Uses the dedicated 'message.incoming' event so leaving a
@@ -44,6 +50,7 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
       if (convId != null && convId.isNotEmpty && msgId != null && msgId.isNotEmpty) {
         _chatRepo.markDelivered(convId, msgId);
       }
+      _unread.refreshChats();
     });
   }
 
@@ -52,6 +59,8 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
     if (state == AppLifecycleState.resumed) {
       _socket.setActive(true);
       _socket.connect();
+      // Events sent while in the background were missed.
+      _unread.refresh();
     } else if (state == AppLifecycleState.paused) {
       _socket.setActive(false);
     }
@@ -61,6 +70,7 @@ class _MainShellPageState extends State<MainShellPage> with WidgetsBindingObserv
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _socket.off('message.incoming');
+    _socket.off('notification.bell_count');
     super.dispose();
   }
 

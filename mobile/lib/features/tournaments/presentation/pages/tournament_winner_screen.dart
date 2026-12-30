@@ -9,6 +9,8 @@ import '../../data/models/tournament_detail_model.dart';
 import '../../data/tournaments_repository.dart';
 import '../widgets/tournament_contact_dialog.dart';
 import '../widgets/tournament_share_dialog.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class TournamentWinnerScreen extends StatefulWidget {
   final String tournamentId;
@@ -26,12 +28,15 @@ class TournamentWinnerScreen extends StatefulWidget {
 
 class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
     with SingleTickerProviderStateMixin {
+  AppStrings get s => AppStrings.current;
+
   final TournamentsRepository _repository = sl<TournamentsRepository>();
 
   bool _isLoading = true;
   String? _errorMessage;
   TournamentDetailModel? _detail;
   List<ParticipantRowModel> _standings = [];
+  ({String name, String role, String phone})? _contact;
 
   late final AnimationController _confettiController;
   final List<_ConfettiParticle> _particles = [];
@@ -111,10 +116,96 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
       _standings = standings;
       _isLoading = false;
     });
+    if (standings.isNotEmpty) await _loadContact(detail, standings.first);
+  }
+
+  /// The winner's number, or the organizer's when the winner gave none. The
+  /// card stays hidden if there is neither.
+  Future<void> _loadContact(TournamentDetailModel detail, ParticipantRowModel winner) async {
+    final result = await _repository.getParticipantDetail(widget.tournamentId, winner.id);
+    if (!mounted) return;
+    final participant = result.dataOrNull?['participant'];
+    final numbers = [
+      if (participant is Map) ...[participant['contact_no'], participant['phone']],
+    ].map((n) => n?.toString().trim() ?? '').where((n) => n.isNotEmpty);
+    final organizerNumber = detail.organizerContact?.trim() ?? '';
+    setState(() {
+      if (numbers.isNotEmpty) {
+        _contact = (name: winner.name, role: s.winner, phone: numbers.first);
+      } else if (organizerNumber.isNotEmpty) {
+        _contact = (
+          name: detail.organizer?.displayName ?? s.organizer,
+          role: s.organizer,
+          phone: organizerNumber,
+        );
+      }
+    });
+  }
+
+  Widget _buildContactCard(({String name, String role, String phone}) contact) {
+    Widget button(Color color, IconData icon, VoidCallback onTap) => InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(13),
+          child: Container(
+            width: 42,
+            height: 42,
+            decoration: BoxDecoration(color: color, borderRadius: BorderRadius.circular(13)),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+        );
+    void openSheet() => TournamentContactDialog.show(
+          context,
+          name: contact.name,
+          role: contact.role,
+          phoneNumber: contact.phone,
+        );
+    return Container(
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.25),
+            blurRadius: 24,
+            offset: const Offset(0, 8),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          button(AppColors.brand, Icons.phone_rounded, openSheet),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  s.contactOf(contact.role).toUpperCase(),
+                  style: const TextStyle(
+                    fontSize: 9.5,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 1.0,
+                    color: AppColors.muted,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  contact.phone,
+                  style: AppTextStyles.bodyBold.copyWith(color: AppColors.ink, fontSize: 15),
+                ),
+              ],
+            ),
+          ),
+          button(AppColors.whatsApp, Icons.chat_bubble_rounded, openSheet),
+        ],
+      ),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     if (_isLoading) {
       return Scaffold(
         backgroundColor: const Color(0xFF0B1020),
@@ -144,7 +235,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                 const Icon(Icons.emoji_events_outlined, color: Color(0xFFFFD66B), size: 54),
                 const SizedBox(height: 14),
                 Text(
-                  _errorMessage ?? 'Failed to load winner information',
+                  _errorMessage ?? s.failedLoadWinner,
                   style: AppTextStyles.body.copyWith(color: Colors.white),
                   textAlign: TextAlign.center,
                 ),
@@ -152,7 +243,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                 ElevatedButton(
                   onPressed: _loadWinnerData,
                   style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand),
-                  child: const Text('Try Again', style: TextStyle(color: Colors.white)),
+                  child: Text(s.tryAgain, style: TextStyle(color: Colors.white)),
                 ),
               ],
             ),
@@ -164,10 +255,6 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
     final tournament = _detail!;
     final winner = _standings.isNotEmpty ? _standings.first : null;
     final title = widget.tournamentTitle ?? tournament.title;
-    final winnerContact = winner?.contactNo ??
-        winner?.phone ??
-        tournament.organizerContact ??
-        '+92 300 1234567';
 
     return Scaffold(
       backgroundColor: const Color(0xFF0B1020),
@@ -244,8 +331,8 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                           border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
                           borderRadius: BorderRadius.circular(20),
                         ),
-                        child: const Text(
-                          'COMPLETED',
+                        child: Text(
+                          s.completedTag.toUpperCase(),
                           style: TextStyle(
                             color: Colors.white,
                             fontSize: 10,
@@ -272,7 +359,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                                 color: Color(0xFFFFD66B), size: 18),
                             const SizedBox(width: 8),
                             Text(
-                              'CHAMPION',
+                              s.champion.toUpperCase(),
                               style: TextStyle(
                                 color: const Color(0xFFFFD66B),
                                 fontSize: 13,
@@ -326,7 +413,10 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                                       ? Image.network(
                                           AppEnv.resolveMediaUrl(winner.photoUrl)!,
                                           fit: BoxFit.cover,
-                                          errorBuilder: (_, __, ___) => const SizedBox.shrink(),
+                                          errorBuilder: (_, e, __) {
+                                            AppLogger.image(winner.photoUrl!, e);
+                                            return const SizedBox.shrink();
+                                          },
                                         )
                                       : Container(
                                           decoration: const BoxDecoration(
@@ -381,7 +471,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
 
                         // Winner Name
                         Text(
-                          winner?.name ?? 'Champion Flyer',
+                          winner?.name ?? s.champion,
                           style: AppTextStyles.h2.copyWith(
                             color: Colors.white,
                             fontSize: 26,
@@ -393,7 +483,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
 
                         // Winner Meta
                         Text(
-                          '1st of ${_standings.length} participants · ${tournament.numDays} days tournament',
+                          s.firstOf(_standings.length, s.daysCount(tournament.numDays)),
                           style: AppTextStyles.caption.copyWith(
                             color: Colors.white.withValues(alpha: 0.72),
                             fontSize: 13,
@@ -423,7 +513,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'OVERALL TOTAL',
+                                s.overallTotal.toUpperCase(),
                                 style: TextStyle(
                                   color: Colors.white.withValues(alpha: 0.65),
                                   fontSize: 10,
@@ -437,7 +527,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
 
                         const SizedBox(height: 12),
                         Text(
-                          '🕊️ ${winner?.overallReturnedCount ?? 0} pigeons completed flight',
+                          '🕊️ ${s.pigeonsCompleted(winner?.overallReturnedCount ?? 0)}',
                           style: TextStyle(
                             color: Colors.white.withValues(alpha: 0.82),
                             fontSize: 13,
@@ -453,90 +543,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
 
                         const SizedBox(height: 20),
 
-                        // Contact Card (Call & WhatsApp)
-                        Container(
-                          padding: const EdgeInsets.all(14),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(18),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.25),
-                                blurRadius: 24,
-                                offset: const Offset(0, 8),
-                              ),
-                            ],
-                          ),
-                          child: Row(
-                            children: [
-                              InkWell(
-                                onTap: () {
-                                  TournamentContactDialog.show(
-                                    context,
-                                    organizerName: winner?.name ?? 'Winner',
-                                    phoneNumber: winnerContact,
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(13),
-                                child: Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: AppColors.brand,
-                                    borderRadius: BorderRadius.circular(13),
-                                  ),
-                                  child: const Icon(Icons.phone_rounded,
-                                      color: Colors.white, size: 20),
-                                ),
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      'WINNER CONTACT',
-                                      style: TextStyle(
-                                        fontSize: 9.5,
-                                        fontWeight: FontWeight.w800,
-                                        letterSpacing: 1.0,
-                                        color: AppColors.muted,
-                                      ),
-                                    ),
-                                    const SizedBox(height: 2),
-                                    Text(
-                                      winnerContact,
-                                      style: AppTextStyles.bodyBold.copyWith(
-                                        color: AppColors.ink,
-                                        fontSize: 15,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                              InkWell(
-                                onTap: () {
-                                  TournamentContactDialog.show(
-                                    context,
-                                    organizerName: winner?.name ?? 'Winner',
-                                    phoneNumber: winnerContact,
-                                  );
-                                },
-                                borderRadius: BorderRadius.circular(13),
-                                child: Container(
-                                  width: 42,
-                                  height: 42,
-                                  decoration: BoxDecoration(
-                                    color: const Color(0xFF25D366), // WhatsApp Green
-                                    borderRadius: BorderRadius.circular(13),
-                                  ),
-                                  child: const Icon(Icons.chat_bubble_rounded,
-                                      color: Colors.white, size: 20),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
+                        if (_contact != null) _buildContactCard(_contact!),
 
                         const SizedBox(height: 14),
 
@@ -545,10 +552,10 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                           onTap: () {
                             TournamentShareDialog.show(
                               context,
-                              title: 'Share Champion Result 🎉',
+                              title: s.shareResult,
                               subtitle:
-                                  '${winner?.name ?? "Champion"} won ${tournament.title} with average ${winner?.formattedAverage ?? ""}',
-                              shareUrl: 'pigeonfly.app/t/${tournament.linkSlug}',
+                                  s.wonWith(winner?.name ?? s.champion, tournament.title, winner?.formattedAverage ?? ''),
+                              standings: tournament.exportStandings(_standings),
                             );
                           },
                           borderRadius: BorderRadius.circular(16),
@@ -567,7 +574,7 @@ class _TournamentWinnerScreenState extends State<TournamentWinnerScreen>
                                     color: Colors.white, size: 18),
                                 const SizedBox(width: 8),
                                 Text(
-                                  'Share Result',
+                                  s.shareResult,
                                   style: AppTextStyles.bodyBold.copyWith(
                                     color: Colors.white,
                                     fontSize: 15,

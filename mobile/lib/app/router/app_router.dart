@@ -1,5 +1,4 @@
 import 'package:go_router/go_router.dart';
-import '../../core/localization/app_strings.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../features/auth/presentation/bloc/auth_bloc.dart';
@@ -7,22 +6,17 @@ import '../../features/auth/presentation/bloc/auth_event.dart';
 import '../../features/auth/presentation/bloc/auth_state.dart';
 import '../../features/auth/presentation/pages/splash_screen.dart';
 import '../../features/auth/presentation/pages/sign_in_screen.dart';
-import '../../features/auth/presentation/pages/google_chooser_screen.dart';
 import '../../features/auth/presentation/pages/profile_setup_screen.dart';
-import '../../features/auth/presentation/pages/welcome_screen.dart';
 import '../pages/main_shell_page.dart';
 import '../../features/tournaments/presentation/pages/create_tournament_screen.dart';
-import '../../features/tournaments/presentation/pages/tournament_participants_screen.dart';
 import '../../features/tournaments/presentation/pages/tournament_detail_screen.dart';
 import '../../features/tournaments/presentation/pages/tournament_winner_screen.dart';
-import '../../features/tournaments/presentation/pages/record_day_result_screen.dart';
 import '../../features/posts/data/posts_repository.dart';
 import '../../features/posts/presentation/pages/create_post_screen.dart';
 import '../../features/posts/presentation/pages/post_detail_screen.dart';
+import '../../features/posts/presentation/pages/post_loader_screen.dart';
 import '../../features/records/presentation/pages/add_record_screen.dart';
 import '../../features/records/presentation/pages/live_record_screen.dart';
-import '../../features/records/presentation/pages/private_record_detail_screen.dart';
-import '../../features/records/presentation/pages/auto_ended_record_screen.dart';
 import '../../features/settings/presentation/pages/settings_screen.dart';
 import '../../features/settings/presentation/pages/edit_profile_screen.dart';
 import '../../features/settings/presentation/pages/language_settings_screen.dart';
@@ -37,9 +31,12 @@ import '../../features/tournaments/presentation/pages/user_tournaments_screen.da
 import '../../features/records/presentation/pages/records_search_screen.dart';
 import '../../features/chat/presentation/pages/chat_search_screen.dart';
 import '../../features/home/presentation/pages/find_friends_screen.dart';
+import '../../core/localization/app_strings.dart';
+import '../../core/logging/app_logger.dart';
 
 final GoRouter appRouter = GoRouter(
   initialLocation: '/',
+  observers: [ScreenLogger()],
   routes: [
     GoRoute(
       path: '/',
@@ -55,7 +52,7 @@ final GoRouter appRouter = GoRouter(
             context.go('/auth/profile-setup');
           } else if (s.status == AuthStatus.error) {
             ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(content: Text(s.errorMessage ?? 'Sign-in failed')),
+              SnackBar(content: Text(s.errorMessage ?? AppStrings.current.signInFailed)),
             );
           }
         },
@@ -67,25 +64,11 @@ final GoRouter appRouter = GoRouter(
       ),
     ),
     GoRoute(
-      path: '/auth/chooser',
-      builder: (context, state) => GoogleChooserScreen(
-        onAccountSelected: (email) => context.push('/auth/profile-setup'),
-        onAddAccount: () => context.push('/auth/profile-setup'),
-      ),
-    ),
-    GoRoute(
       path: '/auth/profile-setup',
       // The screen dispatches AuthProfileSubmittedEvent itself and calls onContinue
       // once the backend completes signup (status = authenticated).
       builder: (context, state) => ProfileSetupScreen(
         onContinue: () => context.go('/home'),
-      ),
-    ),
-    GoRoute(
-      path: '/auth/welcome',
-      builder: (context, state) => WelcomeScreen(
-        onGoToTournaments: () => context.go('/home'),
-        onCreateTournament: () => context.go('/home'),
       ),
     ),
     GoRoute(
@@ -98,16 +81,6 @@ final GoRouter appRouter = GoRouter(
       builder: (context, state) => const CreateTournamentScreen(),
     ),
     GoRoute(
-      path: '/tournaments/participants',
-      builder: (context, state) {
-        final data = state.extra as Map<String, dynamic>?;
-        return TournamentParticipantsScreen(
-          tournamentId: state.uri.queryParameters['tournamentId'],
-          tournamentData: data,
-        );
-      },
-    ),
-    GoRoute(
       path: '/tournaments/detail/:id',
       builder: (context, state) {
         final id = state.pathParameters['id'] ?? 'city-loft';
@@ -117,10 +90,6 @@ final GoRouter appRouter = GoRouter(
           isOwner: isOwner,
         );
       },
-    ),
-    GoRoute(
-      path: '/tournaments/record-day',
-      builder: (context, state) => const RecordDayResultScreen(),
     ),
     GoRoute(
       path: '/tournaments/winner/:id',
@@ -148,25 +117,12 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/posts/detail',
       builder: (context, state) {
-        final post = state.extra;
-        if (post is PostModel) {
-          return PostDetailScreen(
-            postId: post.id,
-            authorName: post.author.displayName,
-            authorHandle: '@${post.author.username}',
-            authorPhotoUrl: post.author.photoUrl,
-            authorId: post.author.id,
-            timeAgo: AppStrings.read(context).timeAgoIso(post.createdAt),
-            content: post.content,
-            imageUrl: post.imageUrl,
-            likes: post.likeCount,
-            shares: post.shareCount,
-            views: post.viewCount.toString(),
-            isLiked: post.isLiked,
-          );
-        }
-        return const PostDetailScreen();
+        return PostDetailScreen.of(context, state.extra! as PostModel);
       },
+    ),
+    GoRoute(
+      path: '/posts/detail/:id',
+      builder: (context, state) => PostLoaderScreen(postId: state.pathParameters['id']!),
     ),
     // Records routes
     GoRoute(
@@ -189,14 +145,6 @@ final GoRouter appRouter = GoRouter(
           loftName: loftName,
         );
       },
-    ),
-    GoRoute(
-      path: '/records/private',
-      builder: (context, state) => const PrivateRecordDetailScreen(),
-    ),
-    GoRoute(
-      path: '/records/auto-ended',
-      builder: (context, state) => const AutoEndedRecordScreen(),
     ),
     // Settings routes
     GoRoute(
@@ -251,7 +199,7 @@ final GoRouter appRouter = GoRouter(
     GoRoute(
       path: '/messages/chat/:name',
       builder: (context, state) => ChatScreen(
-        contactName: state.pathParameters['name'] ?? 'Ahmed Loft',
+        contactName: state.pathParameters['name'] ?? 'Chat',
         conversationId: state.uri.queryParameters['conversationId'],
         otherUserId: state.uri.queryParameters['otherUserId'],
         contactPhotoUrl: state.uri.queryParameters['photo'],

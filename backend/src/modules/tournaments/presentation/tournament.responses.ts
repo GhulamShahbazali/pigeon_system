@@ -53,6 +53,12 @@ export function toParticipantRow(p: any) {
     position: p.position,
     overall_avg_seconds: p.overallAvgSeconds,
     overall_returned_count: p.overallReturnedCount,
+    // Only the days with a landing.
+    days: (p.days ?? []).map((d: any) => ({
+      day_id: d.dayId,
+      total_seconds: d.totalSeconds,
+      returned_count: d.returnedCount,
+    })),
   };
 }
 

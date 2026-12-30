@@ -10,11 +10,14 @@ import {
   Query,
 } from '@nestjs/common';
 import { CurrentUser, AuthUser } from '../../../shared/auth/decorators';
+import { Feature } from '../../app-control/feature.guard';
 import { ZodValidationPipe } from '../../../shared/pipes/zod-validation.pipe';
 import {
   CreateTournamentUseCase,
   UpdateTournamentUseCase,
+  DeleteTournamentUseCase,
   AddParticipantUseCase,
+  ManageParticipantUseCase,
   RecordFlightUseCase,
   UpdateFlightUseCase,
   DeleteFlightUseCase,
@@ -28,12 +31,14 @@ import {
   ListQuerySchema,
   RecordFlightSchema,
   UpdateFlightSchema,
+  UpdateParticipantSchema,
   type AddParticipantDto,
   type CreateTournamentDto,
   type UpdateTournamentDto,
   type ListQueryDto,
   type RecordFlightDto,
   type UpdateFlightDto,
+  type UpdateParticipantDto,
 } from './tournament.schemas';
 import {
   toCard,
@@ -48,7 +53,9 @@ export class TournamentsController {
   constructor(
     private readonly create: CreateTournamentUseCase,
     private readonly updateTournamentUc: UpdateTournamentUseCase,
+    private readonly deleteTournamentUc: DeleteTournamentUseCase,
     private readonly addParticipant: AddParticipantUseCase,
+    private readonly manageParticipant: ManageParticipantUseCase,
     private readonly recordFlight: RecordFlightUseCase,
     private readonly updateFlightUc: UpdateFlightUseCase,
     private readonly deleteFlightUc: DeleteFlightUseCase,
@@ -93,6 +100,7 @@ export class TournamentsController {
   }
 
   // ---- owner writes ----
+  @Feature('tournaments')
   @Post()
   async createTournament(
     @CurrentUser() user: AuthUser,
@@ -126,6 +134,7 @@ export class TournamentsController {
       tournamentId: id,
       title: b.title,
       rules: b.rules,
+      coverUrl: b.cover_url,
       pigeonCount: b.pigeon_count,
       numDays: b.num_days,
       scheduleType: b.schedule_type,
@@ -136,6 +145,13 @@ export class TournamentsController {
     });
     if (!r.ok) throw r.error;
     return { data: { id } };
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  async deleteTournament(@Param('id') id: string, @CurrentUser() user: AuthUser) {
+    const r = await this.deleteTournamentUc.execute(user.id, id);
+    if (!r.ok) throw r.error;
   }
 
   @Post(':id/participants')
@@ -154,6 +170,31 @@ export class TournamentsController {
     });
     if (!r.ok) throw r.error;
     return toParticipantRow(r.value);
+  }
+
+  @Patch(':id/participants/:pid')
+  @HttpCode(204)
+  async updateP(
+    @Param('id') id: string,
+    @Param('pid') pid: string,
+    @CurrentUser() user: AuthUser,
+    @Body(new ZodValidationPipe(UpdateParticipantSchema)) b: UpdateParticipantDto,
+  ) {
+    const r = await this.manageParticipant.update(user.id, id, pid, {
+      name: b.name,
+      photoUrl: b.photo_url,
+      contactNo: b.contact_no,
+      phone: b.phone,
+      address: b.address,
+    });
+    if (!r.ok) throw r.error;
+  }
+
+  @Delete(':id/participants/:pid')
+  @HttpCode(204)
+  async removeP(@Param('id') id: string, @Param('pid') pid: string, @CurrentUser() user: AuthUser) {
+    const r = await this.manageParticipant.remove(user.id, id, pid);
+    if (!r.ok) throw r.error;
   }
 
   @Post(':id/participants/:pid/flights')

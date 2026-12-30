@@ -6,6 +6,7 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../bloc/auth_bloc.dart';
 import '../bloc/auth_state.dart';
+import '../../../../core/localization/app_strings.dart';
 
 class SplashScreen extends StatefulWidget {
   final VoidCallback? onFinish;
@@ -53,6 +54,7 @@ class _SplashScreenState extends State<SplashScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
         _handleRouting(state);
@@ -94,7 +96,7 @@ class _SplashScreenState extends State<SplashScreen> {
                   ),
                   const SizedBox(height: 6),
                   Text(
-                    'The home ground for pigeon-flying',
+                    s.splashTagline,
                     style: AppTextStyles.subtitleWhite,
                   ),
                 ],

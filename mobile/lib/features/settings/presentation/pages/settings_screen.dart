@@ -1,15 +1,48 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../config/env/app_env.dart';
+import '../../../../core/app_status/app_status_service.dart';
+import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/localization/app_strings.dart';
+import '../../../../core/utils/contact_launcher.dart';
+import '../../../auth/presentation/bloc/auth_bloc.dart';
+import '../../../auth/presentation/bloc/auth_event.dart';
+import '../../../auth/presentation/bloc/auth_state.dart';
 
 class SettingsScreen extends StatelessWidget {
   const SettingsScreen({super.key});
 
+  Future<void> _logOut(BuildContext context, AppStrings s) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(s.logOutConfirm),
+        actions: [
+          TextButton(onPressed: () => Navigator.of(ctx).pop(false), child: Text(s.cancel)),
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text(s.logOut, style: const TextStyle(color: AppColors.danger)),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    // The router's sign-in page only follows sign-ins, so go there ourselves
+    // once the session is really gone.
+    final auth = context.read<AuthBloc>();
+    final signedOut = auth.stream.firstWhere((state) => state.status == AuthStatus.unauthenticated);
+    auth.add(AuthLogoutRequestedEvent());
+    await signedOut;
+    if (context.mounted) context.go('/auth/sign-in');
+  }
+
   @override
   Widget build(BuildContext context) {
     final s = AppStrings.of(context);
+    final support = sl<AppStatusService>().info.supportWhatsApp ?? AppEnv.supportWhatsApp;
     return Scaffold(
       backgroundColor: AppColors.card,
       appBar: AppBar(
@@ -42,7 +75,7 @@ class SettingsScreen extends StatelessWidget {
             iconBg: AppColors.amber50,
             iconColor: AppColors.amberInk,
             title: s.language,
-            trailing: Text(s.lang.name, style: AppTextStyles.body.copyWith(color: AppColors.sub)),
+            trailing: Text(s.lang.nativeName.split(' · ').first, style: AppTextStyles.body.copyWith(color: AppColors.sub)),
             onTap: () => context.push('/settings/language'),
           ),
 
@@ -69,19 +102,25 @@ class SettingsScreen extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 16, 20, 6),
             child: Text(s.support, style: AppTextStyles.labelUppercase),
           ),
-          _SettingsTile(
-            icon: Icons.chat_bubble_outline_rounded,
-            iconBg: AppColors.soft,
-            iconColor: AppColors.ink2,
-            title: s.contactUs,
-            onTap: () {},
-          ),
+          if (support.isNotEmpty)
+            _SettingsTile(
+              icon: Icons.chat_bubble_outline_rounded,
+              iconBg: AppColors.soft,
+              iconColor: AppColors.ink2,
+              title: s.contactUs,
+              onTap: () => openWhatsApp(support),
+            ),
           _SettingsTile(
             icon: Icons.info_outline_rounded,
             iconBg: AppColors.soft,
             iconColor: AppColors.ink2,
             title: s.aboutApp,
-            onTap: () {},
+            onTap: () => showAboutDialog(
+              context: context,
+              applicationName: 'PigeonFly',
+              applicationVersion: AppEnv.appVersion,
+              children: [Text(s.aboutText, style: AppTextStyles.body)],
+            ),
           ),
           _SettingsTile(
             icon: Icons.logout_rounded,
@@ -90,9 +129,7 @@ class SettingsScreen extends StatelessWidget {
             title: s.logOut,
             isDanger: true,
             hasChevron: false,
-            onTap: () {
-              context.go('/auth/sign-in');
-            },
+            onTap: () => _logOut(context, s),
           ),
         ],
       ),

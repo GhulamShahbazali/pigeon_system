@@ -2,8 +2,9 @@ import { Inject, Injectable } from '@nestjs/common';
 import { AUTH_REPOSITORY, DeviceInput, IAuthRepository, UserRecord } from './auth.repository';
 import { FirebaseVerifierAdapter } from '../data/adapters/firebase-verifier.adapter';
 import { JwtService } from '../../../shared/auth/jwt.service';
-import { RedisService } from '../../../shared/redis/redis.service';
-import { Ok, Result } from '../../../shared/result/result';
+import { SessionsService } from '../../../shared/auth/sessions.service';
+import { AccountDeletedError } from '../../../shared/errors/common-errors';
+import { Err, Ok, Result } from '../../../shared/result/result';
 
 export interface SignInCommand {
   idToken: string;
@@ -20,7 +21,7 @@ export class SignInUseCase {
     @Inject(AUTH_REPOSITORY) private readonly repo: IAuthRepository,
     private readonly firebase: FirebaseVerifierAdapter,
     private readonly jwt: JwtService,
-    private readonly redis: RedisService,
+    private readonly sessions: SessionsService,
   ) {}
 
   async execute(cmd: SignInCommand): Promise<Result<SignInResult>> {
@@ -28,6 +29,9 @@ export class SignInUseCase {
     const user = await this.repo.findByProvider(identity.provider, identity.providerId);
 
     if (!user) {
+      if (await this.repo.isDeleted(identity.provider, identity.providerId)) {
+        return Err(new AccountDeletedError());
+      }
       const { token, expiresAt } = this.jwt.signOnboarding(identity);
       return Ok({ status: 'new', tempToken: token, expiresAt });
     }
@@ -40,17 +44,7 @@ export class SignInUseCase {
       role: user.role,
       scope: 'session',
     });
-    await this.cacheSession(user, jti);
+    await this.sessions.cache(jti, user);
     return Ok({ status: 'returning', user, sessionToken: token, expiresAt });
-  }
-
-  private async cacheSession(user: UserRecord, jti: string): Promise<void> {
-    await this.redis.client.hset(`session:${jti}`, {
-      id: user.id,
-      role: user.role,
-      is_suspended: user.isSuspended ? '1' : '0',
-    });
-    await this.redis.client.expire(`session:${jti}`, 3600);
-    await this.redis.client.sadd(`user_sessions:${user.id}`, jti);
   }
 }

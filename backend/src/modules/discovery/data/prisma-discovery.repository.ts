@@ -79,6 +79,7 @@ export class PrismaDiscoveryRepository {
       this.prisma.tournament.findMany({
         where: {
           deletedAt: null,
+          AND: { organizer: { contentHidden: false } },
           OR: [
             { title: { contains: q, mode: 'insensitive' } },
             { organizer: { username: { contains: q.toLowerCase() } } },
@@ -106,6 +107,7 @@ export class PrismaDiscoveryRepository {
         userId: { notIn: blocked },
         user: {
           deletedAt: null,
+          contentHidden: false,
           OR: [
             { username: { contains: q.toLowerCase() } },
             { displayName: { contains: q, mode: 'insensitive' } },

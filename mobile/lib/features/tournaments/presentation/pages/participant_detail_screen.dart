@@ -8,6 +8,8 @@ import '../../data/tournaments_repository.dart';
 import '../widgets/tournament_contact_dialog.dart';
 import '../widgets/tournament_share_dialog.dart';
 import '../../data/record_exporter.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class ParticipantDetailScreen extends StatefulWidget {
   final String? participantId;
@@ -30,6 +32,8 @@ class ParticipantDetailScreen extends StatefulWidget {
 }
 
 class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
+  AppStrings get s => AppStrings.current;
+
   final TournamentsRepository _repository = sl<TournamentsRepository>();
 
   bool _isLoading = true;
@@ -64,7 +68,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
 
     if (res.isFailure) {
       setState(() {
-        _errorMessage = (res as dynamic).message ?? 'Failed to load details';
+        _errorMessage = (res as dynamic).message ?? s.failedLoadDetails;
         _isLoading = false;
       });
       return;
@@ -146,7 +150,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         final flights = ((d['flights'] as List?) ?? []).map((f) {
           final m = f as Map<String, dynamic>;
           return ExportFlight(
-            pigeonName: m['pigeon_name']?.toString() ?? 'Pigeon',
+            pigeonName: m['pigeon_name']?.toString() ?? s.pigeonLabel,
             landingLabel: _formatLandingTime(m['landing_time']?.toString()),
             durationSeconds: (m['duration_seconds'] as num?)?.toInt() ?? 0,
           );
@@ -169,7 +173,8 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
       final min = dt.minute.toString().padLeft(2, '0');
       final period = dt.hour >= 12 ? 'PM' : 'AM';
       return '${hour.toString().padLeft(2, '0')}:$min $period';
-    } catch (_) {
+    } catch (e) {
+      AppLogger.badValue('landing_time', iso, e);
       return iso;
     }
   }
@@ -182,7 +187,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
   Future<void> _showPigeonDialog() async {
     if (_days.isEmpty) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('No tournament days scheduled.')),
+        SnackBar(content: Text(s.noScheduledDays)),
       );
       return;
     }
@@ -193,18 +198,18 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
 
     if (_isDayFuture(dateStr)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Upcoming day. Landings can only be recorded on $dateStr.')),
+        SnackBar(content: Text(s.upcomingDayMessage(dateStr))),
       );
       return;
     }
     if (_isDayPast(dateStr)) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Day ended. New landings cannot be added, but existing ones can be edited or deleted.')),
+        SnackBar(content: Text(s.dayEndedMessage)),
       );
       return;
     }
 
-    final nameCtrl = TextEditingController(text: 'Pigeon ${_getCurrentFlights().length + 1}');
+    final nameCtrl = TextEditingController(text: s.pigeonN(_getCurrentFlights().length + 1));
     TimeOfDay pickedTime = const TimeOfDay(hour: 12, minute: 30);
     String landingText = '12:30 PM';
     bool isSaving = false;
@@ -215,18 +220,18 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppColors.card,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Add Pigeon Landing', style: AppTextStyles.h4),
+          title: Text(s.addPigeonLanding, style: AppTextStyles.h4),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Pigeon Name / Tag', style: AppTextStyles.labelUppercase),
+              Text(s.pigeonNameTag, style: AppTextStyles.labelUppercase),
               const SizedBox(height: 6),
               TextField(
                 controller: nameCtrl,
                 style: AppTextStyles.bodyBold,
                 decoration: InputDecoration(
-                  hintText: 'e.g. Shaheen, 01, Blue Ring',
+                  hintText: s.pigeonNameHint,
                   hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   filled: true,
@@ -235,7 +240,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Landing Time', style: AppTextStyles.labelUppercase),
+              Text(s.landingTime, style: AppTextStyles.labelUppercase),
               const SizedBox(height: 6),
               InkWell(
                 onTap: () async {
@@ -276,7 +281,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: AppTextStyles.body.copyWith(color: AppColors.mut)),
+              child: Text(s.cancel, style: AppTextStyles.body.copyWith(color: AppColors.mut)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -289,7 +294,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       final name = nameCtrl.text.trim();
                       if (name.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter pigeon name')),
+                          SnackBar(content: Text(s.enterPigeonName)),
                         );
                         return;
                       }
@@ -324,22 +329,22 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       if (res.isSuccess) {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Landing recorded successfully!')),
+                            SnackBar(content: Text(s.landingRecorded)),
                           );
                           _loadData();
                         }
                       } else {
                         if (mounted) {
-                          final err = (res as dynamic).message ?? 'Failed to record landing';
+                          final err = (res as dynamic).message ?? s.landingNotRecorded;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Error: $err')),
+                            SnackBar(content: Text(s.errorWith(err))),
                           );
                         }
                       }
                     },
               child: isSaving
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text('Add Landing', style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
+                  : Text(s.addLanding, style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
             ),
           ],
         ),
@@ -363,7 +368,9 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         final min = dt.minute.toString().padLeft(2, '0');
         final period = dt.hour >= 12 ? 'PM' : 'AM';
         landingText = '${hour.toString().padLeft(2, '0')}:$min $period';
-      } catch (_) {}
+      } catch (e) {
+        AppLogger.badValue('landing_time', currentLandingIso, e);
+      }
     }
 
     final nameCtrl = TextEditingController(text: currentName);
@@ -375,18 +382,18 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
         builder: (ctx, setDialogState) => AlertDialog(
           backgroundColor: AppColors.card,
           shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-          title: Text('Edit Pigeon Landing', style: AppTextStyles.h4),
+          title: Text(s.editPigeonLanding, style: AppTextStyles.h4),
           content: Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Pigeon Name / Tag', style: AppTextStyles.labelUppercase),
+              Text(s.pigeonNameTag, style: AppTextStyles.labelUppercase),
               const SizedBox(height: 6),
               TextField(
                 controller: nameCtrl,
                 style: AppTextStyles.bodyBold,
                 decoration: InputDecoration(
-                  hintText: 'e.g. Shaheen, 01, Blue Ring',
+                  hintText: s.pigeonNameHint,
                   hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
                   contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
                   filled: true,
@@ -395,7 +402,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 ),
               ),
               const SizedBox(height: 16),
-              Text('Landing Time', style: AppTextStyles.labelUppercase),
+              Text(s.landingTime, style: AppTextStyles.labelUppercase),
               const SizedBox(height: 6),
               InkWell(
                 onTap: () async {
@@ -436,7 +443,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
           actions: [
             TextButton(
               onPressed: () => Navigator.of(ctx).pop(),
-              child: Text('Cancel', style: AppTextStyles.body.copyWith(color: AppColors.mut)),
+              child: Text(s.cancel, style: AppTextStyles.body.copyWith(color: AppColors.mut)),
             ),
             ElevatedButton(
               style: ElevatedButton.styleFrom(
@@ -449,7 +456,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       final name = nameCtrl.text.trim();
                       if (name.isEmpty) {
                         ScaffoldMessenger.of(context).showSnackBar(
-                          const SnackBar(content: Text('Please enter pigeon name')),
+                          SnackBar(content: Text(s.enterPigeonName)),
                         );
                         return;
                       }
@@ -463,7 +470,8 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                         final month = int.parse(dateParts[1]);
                         final day = int.parse(dateParts[2]);
                         landingDateTime = DateTime(year, month, day, pickedTime.hour, pickedTime.minute);
-                      } catch (_) {
+                      } catch (e) {
+                        AppLogger.badValue('day date', dateStr, e);
                         final now = DateTime.now();
                         landingDateTime = DateTime(now.year, now.month, now.day, pickedTime.hour, pickedTime.minute);
                       }
@@ -483,22 +491,22 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       if (res.isSuccess) {
                         if (mounted) {
                           ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(content: Text('Landing updated successfully!')),
+                            SnackBar(content: Text(s.landingUpdated)),
                           );
                           _loadData();
                         }
                       } else {
                         if (mounted) {
-                          final err = (res as dynamic).message ?? 'Failed to update landing';
+                          final err = (res as dynamic).message ?? s.landingNotUpdated;
                           ScaffoldMessenger.of(context).showSnackBar(
-                            SnackBar(content: Text('Error: $err')),
+                            SnackBar(content: Text(s.errorWith(err))),
                           );
                         }
                       }
                     },
               child: isSaving
                   ? const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                  : Text('Save Changes', style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
+                  : Text(s.saveChanges, style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
             ),
           ],
         ),
@@ -508,22 +516,22 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
 
   Future<void> _confirmDeleteFlight(Map<String, dynamic> flight) async {
     final flightId = flight['id']?.toString() ?? '';
-    final name = (flight['pigeon_name'] as String?) ?? 'this pigeon';
+    final name = (flight['pigeon_name'] as String?) ?? s.thisPigeon;
 
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
         backgroundColor: AppColors.card,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-        title: Text('Delete Landing?', style: AppTextStyles.h4),
+        title: Text(s.deleteLandingQuestion, style: AppTextStyles.h4),
         content: Text(
-          'Are you sure you want to delete landing record for "$name"? The totals will be automatically recalculated.',
+          s.deleteLandingExplain(name),
           style: AppTextStyles.body,
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(false),
-            child: Text('Cancel', style: AppTextStyles.body.copyWith(color: AppColors.mut)),
+            child: Text(s.cancel, style: AppTextStyles.body.copyWith(color: AppColors.mut)),
           ),
           ElevatedButton(
             style: ElevatedButton.styleFrom(
@@ -531,7 +539,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
               shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text('Delete', style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
+            child: Text(s.delete, style: AppTextStyles.bodyBold.copyWith(color: Colors.white)),
           ),
         ],
       ),
@@ -546,13 +554,13 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
       if (mounted) {
         if (res.isSuccess) {
           ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Landing record deleted.')),
+            SnackBar(content: Text(s.landingDeleted)),
           );
           _loadData();
         } else {
-          final err = (res as dynamic).message ?? 'Failed to delete landing';
+          final err = (res as dynamic).message ?? s.landingNotDeleted;
           ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(content: Text('Error: $err')),
+            SnackBar(content: Text(s.errorWith(err))),
           );
         }
       }
@@ -561,6 +569,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     if (_isLoading) {
       return Scaffold(
         backgroundColor: AppColors.bg,
@@ -590,7 +599,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
               ElevatedButton(
                 onPressed: _loadData,
                 style: ElevatedButton.styleFrom(backgroundColor: AppColors.brand),
-                child: const Text('Retry', style: TextStyle(color: Colors.white)),
+                child: Text(s.retry, style: TextStyle(color: Colors.white)),
               ),
             ],
           ),
@@ -621,10 +630,9 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
             onPressed: () {
               TournamentShareDialog.show(
                 context,
-                title: "Share $pName's record",
-                subtitle: 'Day-by-day landings & totals · exported professionally',
-                isParticipant: true,
-                exportData: _buildExportData(pName),
+                title: s.shareRecordOf(pName),
+                subtitle: s.shareRecordHint,
+                participant: _buildExportData(pName),
               );
             },
           ),
@@ -635,7 +643,8 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 final phone = _participant?['phone'] ?? _participant?['contact_no'];
                 TournamentContactDialog.show(
                   context,
-                  organizerName: pName,
+                  name: pName,
+                  role: s.participant,
                   phoneNumber: phone ?? '',
                 );
               },
@@ -660,7 +669,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                     const Icon(Icons.edit_outlined, size: 16, color: AppColors.amberInk),
                     const SizedBox(width: 8),
                     Text(
-                      'You are organizer — you can record landings',
+                      s.youAreOrganizer,
                       style: AppTextStyles.captionBold.copyWith(color: AppColors.amberInk),
                     ),
                   ],
@@ -692,6 +701,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                   const SizedBox(width: 12),
                   AppAvatar(
                     name: pName.isNotEmpty ? pName : 'P',
+                    imageUrl: _participant?['photo_url']?.toString(),
                     size: 40,
                   ),
                   const SizedBox(width: 12),
@@ -702,7 +712,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                         Text(pName, style: AppTextStyles.bodyBold),
                         const SizedBox(height: 2),
                         Text(
-                          'Rank #$pRank · ${_participant?['overall_returned_count'] ?? currentFlights.length} landed',
+                          s.rankAndLanded(pRank, _participant?['overall_returned_count'] ?? currentFlights.length),
                           style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                         ),
                       ],
@@ -715,7 +725,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                         _formatDuration(_overallTotalSeconds),
                         style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand),
                       ),
-                      Text('overall', style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontSize: 10)),
+                      Text(s.overallTotal, style: AppTextStyles.caption.copyWith(color: AppColors.mut, fontSize: 10)),
                     ],
                   ),
                 ],
@@ -736,7 +746,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                       return Padding(
                         padding: const EdgeInsets.only(right: 8),
                         child: _DayTab(
-                          dayLabel: 'DAY ${d['day_number']}',
+                          dayLabel: s.dayN(d['day_number'] ?? idx + 1).toUpperCase(),
                           dateLabel: dStr,
                           isSelected: _selectedDay == idx,
                           isToday: _isDayToday(dStr),
@@ -778,7 +788,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                               children: [
                                 Row(
                                   children: [
-                                    Text('＋ Add pigeon / landing', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
+                                    Text('＋ ${s.addPigeonOrLanding}', style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand)),
                                     const SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
@@ -786,15 +796,15 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                                         color: AppColors.brand,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
-                                      child: const Text(
-                                        'ACTIVE TODAY',
+                                      child: Text(
+                                        s.activeToday.toUpperCase(),
                                         style: TextStyle(color: Colors.white, fontSize: 9, fontWeight: FontWeight.w800),
                                       ),
                                     ),
                                   ],
                                 ),
                                 const SizedBox(height: 2),
-                                Text('name · landing time → duration auto', style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
+                                Text(s.addLandingHint, style: AppTextStyles.caption.copyWith(color: AppColors.mut)),
                               ],
                             ),
                           ),
@@ -837,12 +847,12 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Upcoming Day (Deactivated)',
+                                s.upcomingDayTitle,
                                 style: AppTextStyles.bodyBold.copyWith(color: AppColors.mut),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Flights will open for recording on $dateStr.',
+                                s.upcomingDayHint(dateStr),
                                 style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                               ),
                             ],
@@ -877,12 +887,12 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(
-                                'Day Ended — New Landings Closed',
+                                s.dayEndedTitle,
                                 style: AppTextStyles.bodyBold.copyWith(color: AppColors.amberInk),
                               ),
                               const SizedBox(height: 2),
                               Text(
-                                'Existing landings can be edited or deleted below.',
+                                s.dayEndedHint,
                                 style: AppTextStyles.caption.copyWith(color: AppColors.amberInk),
                               ),
                             ],
@@ -908,9 +918,9 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                 ),
                 child: Row(
                   children: [
-                    Expanded(flex: 3, child: Text('Pigeon', style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
-                    Expanded(flex: 3, child: Text('Landing', style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
-                    Expanded(flex: 2, child: Text('Duration', textAlign: TextAlign.right, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                    Expanded(flex: 3, child: Text(s.pigeonLabel, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                    Expanded(flex: 3, child: Text(s.landedLabel, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
+                    Expanded(flex: 2, child: Text(s.durationLabel, textAlign: TextAlign.right, style: AppTextStyles.captionBold.copyWith(color: AppColors.mut))),
                     if (widget.isOwner) const SizedBox(width: 60),
                   ],
                 ),
@@ -942,7 +952,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                           Expanded(
                             flex: 3,
                             child: Text(
-                              (flightMap['pigeon_name'] as String?) ?? 'Pigeon',
+                              (flightMap['pigeon_name'] as String?) ?? s.pigeonLabel,
                               style: AppTextStyles.bodyBold,
                             ),
                           ),
@@ -1011,21 +1021,21 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                   children: [
                     const Icon(Icons.flight_land_rounded, size: 40, color: AppColors.muted),
                     const SizedBox(height: 8),
-                    Text('No pigeons landed yet on Day ${_selectedDay + 1}', style: AppTextStyles.bodyBold),
+                    Text(s.noPigeonsOnDay(_selectedDay + 1), style: AppTextStyles.bodyBold),
                     const SizedBox(height: 4),
                     Text(
                       () {
                         final dateStr = (currentDay?['date'] as String?) ?? '';
                         if (_isDayFuture(dateStr)) {
-                          return 'This day is in the future. Landings can only be entered on $dateStr.';
+                          return s.futureDayHint(dateStr);
                         }
                         if (_isDayPast(dateStr)) {
-                          return 'This day has ended without recorded landings.';
+                          return s.endedWithoutLandings;
                         }
                         if (widget.isOwner) {
-                          return 'Tap "Add pigeon / landing" above to record today\'s flight.';
+                          return s.tapAddLandingHint;
                         }
-                        return 'Flights will appear here as pigeons return.';
+                        return s.flightsAppearHere;
                       }(),
                       style: AppTextStyles.caption.copyWith(color: AppColors.mut),
                       textAlign: TextAlign.center,
@@ -1046,7 +1056,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('Day ${_selectedDay + 1} total', style: AppTextStyles.bodyBold),
+                  Text(s.dayTotal(_selectedDay + 1), style: AppTextStyles.bodyBold),
                   Text(
                     _formatDuration(_sumFlights(currentDay?['flights'] as List?)),
                     style: AppTextStyles.bodyBold.copyWith(color: AppColors.brand),
@@ -1071,7 +1081,7 @@ class _ParticipantDetailScreenState extends State<ParticipantDetailScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Overall total · all days',
+                        s.overallTotalAllDays,
                         style: AppTextStyles.caption.copyWith(color: AppColors.white90, fontWeight: FontWeight.w700),
                       ),
                       const SizedBox(height: 2),
@@ -1114,6 +1124,7 @@ class _DayTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final s = AppStrings.of(context);
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
@@ -1161,7 +1172,7 @@ class _DayTab extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                     child: Text(
-                      'TODAY',
+                      s.today.toUpperCase(),
                       style: TextStyle(
                         fontSize: 8,
                         fontWeight: FontWeight.w800,

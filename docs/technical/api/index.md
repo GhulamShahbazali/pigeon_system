@@ -21,6 +21,7 @@ One file per feature area — **don't read them all.** This index (conventions +
 | Reports, suspensions, admin panel | [09-moderation-admin.md](09-moderation-admin.md) |
 | Find friends + search (users / tournaments / records / chats) | [10-discovery.md](10-discovery.md) |
 | Bots / liveness engine controls (admin) | [11-bots-admin.md](11-bots-admin.md) |
+| App dialogs, versions, features on/off | [12-app-control.md](12-app-control.md) |
 
 Socket.io events, Redis keys, and BullMQ queues are **catalogued once** in `../performance-and-realtime.md` (§3–§5). Each endpoint file lists which of those it touches.
 

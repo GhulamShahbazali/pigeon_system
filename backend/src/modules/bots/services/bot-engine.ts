@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger, OnModuleDestroy } from '@nestjs/common';
 import { PrismaPostRepository } from '../../posts/data/prisma-post.repository';
 import { BotActivityService } from './bot-activity.service';
+import { BotTournamentService } from './bot-tournament.service';
 import { isAwakeInWindow } from '../domain/awake';
 import { BotConfig, BotRow, IBotConfigRepository, IBotRosterRepository, IBotState } from '../domain/bot.repositories';
 import { BOT_CONFIG_REPOSITORY, BOT_ROSTER_REPOSITORY, BOT_STATE } from '../domain/tokens';
@@ -10,6 +11,7 @@ interface RecentPost { id: string; authorId: string; createdAt: Date }
 const ROSTER_REFRESH_MS = 5 * 60 * 1000;
 const RECENT_REFRESH_MS = 5 * 1000;
 const RECENT_LIMIT = 150;
+const TOURNAMENTS_EVERY_MS = 60 * 1000;
 const FRONT_SIZE = 20;
 const LIKE_CAP_TTL_SEC = 24 * 60 * 60;
 const MAX_COOLDOWN_SCAN = 40;
@@ -41,9 +43,11 @@ export class BotEngine implements OnModuleDestroy {
   private rosterAt = 0;
   private recentCache: RecentPost[] = [];
   private recentAt = 0;
+  private tournamentsAt = 0;
 
   constructor(
     private readonly activity: BotActivityService,
+    private readonly tournaments: BotTournamentService,
     private readonly postRepo: PrismaPostRepository,
     @Inject(BOT_CONFIG_REPOSITORY) private readonly config: IBotConfigRepository,
     @Inject(BOT_ROSTER_REPOSITORY) private readonly roster: IBotRosterRepository,
@@ -83,6 +87,7 @@ export class BotEngine implements OnModuleDestroy {
     if (!config.enabled) return; // kill-switch
 
     await this.refreshCaches(false);
+    await this.runTournaments(); // races go on whether or not their organizer is awake
     const awake = await this.computeAwake();
     if (awake.length === 0) return;
 
@@ -93,7 +98,6 @@ export class BotEngine implements OnModuleDestroy {
     await this.maybeTournament(config, awake);
     await this.maybeRecord(config, awake);
     await this.maybeRecordLanding(config);
-    await this.maybeTournamentUpdate(config);
   }
 
   // ── streams ────────────────────────────────────────────────────────────────
@@ -174,7 +178,7 @@ export class BotEngine implements OnModuleDestroy {
     if ((await this.state.bumpTournamentDayCount()) > config.tournamentsPerDay) return;
     const bot = this.pickRandom(awake);
     if (bot) {
-      const id = await this.activity.doTournament(bot.id);
+      const id = await this.tournaments.announce(bot.id);
       this.logger.log(id ? `Bot ${bot.id} created tournament ${id}` : `Bot ${bot.id} tournament create FAILED`);
     }
   }
@@ -207,18 +211,12 @@ export class BotEngine implements OnModuleDestroy {
     await this.activity.doLiveRecordTick(ids);
   }
 
-  /**
-   * Gradual tournament updates: ~2–3 per 5 minutes (≈0.5/min) a random active
-   * bot tournament gets one update — a new participant (if it hasn't started) or
-   * one more landed pigeon on a running day — so standings and rosters evolve
-   * live instead of being fully populated the moment the tournament is created.
-   */
-  private async maybeTournamentUpdate(config: BotConfig): Promise<void> {
-    const ids = this.rosterCache.map((b) => b.id);
-    if (ids.length === 0) return;
-    const p = Math.min(1, 0.5 * (config.tickIntervalSec / 60));
-    if (Math.random() >= p) return;
-    await this.activity.doTournamentTick(ids);
+  /** Sign-ups and landings that have come due, once a minute. */
+  private async runTournaments(): Promise<void> {
+    if (Date.now() - this.tournamentsAt < TOURNAMENTS_EVERY_MS) return;
+    this.tournamentsAt = Date.now();
+    const { joined, landed } = await this.tournaments.tick(this.rosterCache.map((b) => b.id));
+    if (joined || landed) this.logger.log(`Tournaments: ${joined} joined, ${landed} landed`);
   }
 
   // ── helpers ──────────────────────────────────────────────────────────────

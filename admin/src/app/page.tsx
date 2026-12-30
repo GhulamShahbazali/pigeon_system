@@ -7,7 +7,7 @@ import { getToken } from '@/lib/api';
 export default function Home() {
   const router = useRouter();
   useEffect(() => {
-    router.replace(getToken() ? '/bots' : '/login');
+    router.replace(getToken() ? '/users' : '/login');
   }, [router]);
   return null;
 }

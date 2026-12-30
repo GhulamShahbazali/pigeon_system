@@ -7,7 +7,11 @@ import '../../data/models/tournament_card_model.dart';
 /// Live / Day break / Upcoming / Completed badge for a tournament cover.
 class TournamentPhaseTag extends StatelessWidget {
   final TournamentPhase phase;
-  const TournamentPhaseTag(this.phase, {super.key});
+
+  /// On a white card rather than a cover, where a white badge would vanish.
+  final bool onCard;
+
+  const TournamentPhaseTag(this.phase, {super.key, this.onCard = false});
 
   @override
   Widget build(BuildContext context) {
@@ -16,7 +20,11 @@ class TournamentPhaseTag extends StatelessWidget {
       TournamentPhase.live => (s.liveTag, AppColors.ok, Colors.white),
       TournamentPhase.dayBreak => (s.dayBreakTag, AppColors.amber, AppColors.ink),
       TournamentPhase.upcoming => (s.upcomingTag, AppColors.brand50, AppColors.brandDark),
-      TournamentPhase.completed => (s.completedTag, AppColors.white90, AppColors.ink),
+      TournamentPhase.completed => (
+          s.completedTag,
+          onCard ? AppColors.soft : AppColors.white90,
+          AppColors.ink
+        ),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),

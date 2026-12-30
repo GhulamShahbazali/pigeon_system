@@ -79,11 +79,13 @@ export class MessageUseCases {
       ),
     ];
     const lastMsgIds = rows.map((c: any) => c.lastMessageId).filter(Boolean) as string[];
-    const [users, lastMsgs, online] = await Promise.all([
+    const [users, lastMsgs, online, unreadIds] = await Promise.all([
       this.repo.usersByIds(otherIds),
       this.repo.messagesByIds(lastMsgIds),
       this.presence.visibleOnline(otherIds),
+      this.repo.unreadConversationIds(userId),
     ]);
+    const unread = new Set(unreadIds);
     const userMap = new Map(users.map((u: any) => [u.id, u]));
     const msgMap = new Map(lastMsgs.map((m: any) => [m.id, m]));
 
@@ -106,8 +108,13 @@ export class MessageUseCases {
             }
           : null,
         last_message: lm ? { type: lm.type, body: lm.body } : null,
+        is_unread: unread.has(c.id),
       };
     });
+  }
+
+  async unreadCount(userId: string): Promise<number> {
+    return (await this.repo.unreadConversationIds(userId)).length;
   }
 
   async requests(userId: string) {

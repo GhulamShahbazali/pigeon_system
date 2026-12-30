@@ -1,82 +1,18 @@
 import { Injectable } from '@nestjs/common';
 import { BotPost, BotRecord, BotTournament, IContentProvider } from '../domain/content-provider.port';
+import { coverPhoto, medicinePhoto, PHOTO_COUNT, pigeonPhoto } from './pigeon-photos';
 
 const PIGEON_NAMES = [
   'Shaheen', 'Sheru', 'Chotu', 'Badal', 'Toofan', 'Raja', 'Noori', 'Heera', 'Billa', 'Kala',
   'Teetar', 'Baaz', 'Shahbaz', 'Gulab', 'Moti', 'Tara', 'Bijli', 'Sultan', 'Rani', 'Chand',
+  'Teddy', 'Golden', 'Kamagar', 'Laal Pari', 'Sikandar', 'Jugnu', 'Neelam', 'Zorawar', 'Sabz', 'Pathani',
 ];
 
 const rand = <T>(a: T[]): T => a[Math.floor(Math.random() * a.length)];
 
-/**
- * DESI (height / high-flyer) kabootar photos — the app's MAIN breed (kabootar
- * baazi), so these should dominate the feed (~95% of photo posts + most covers).
- *
- * Unsplash has almost no South-Asian high-flyer shots, so this pool is meant to
- * be filled with YOUR OWN stable image URLs — e.g. your Cloudflare R2 bucket, or
- * any public https image. Each entry may be a full `https://…` URL OR a bare
- * Unsplash photo id (`1534…-73cf…`). While this list is empty the feed falls
- * back to the generic/racing pool below, so nothing ever breaks.
- *
- *   const DESI_PHOTO_URLS = [
- *     'https://<your-r2-public-host>/desi/highflyer-01.jpg',
- *     'https://<your-r2-public-host>/desi/golden-teeli-02.jpg',
- *   ];
- */
-const DESI_PHOTO_URLS: string[] = [
-  // ← paste 4–8 desi high-flyer image URLs here
-];
-
-/**
- * Generic / racing-homer pigeon photos (Unsplash CDN, keyless, stable; each id
- * was visually verified to show a real pigeon). Kept deliberately as the MINOR
- * share — racing is only ~2–4% of the feed — and as the safe fallback for desi.
- */
-const RACING_PHOTO_IDS = [
-  '1534695941753-73cf13435eb4', '1641144355850-e7991d050bdc', '1513099335611-0fd3bca7131c',
-  '1592964377969-dc564e4c1599', '1514446194108-aa408d4d61d9', '1742659722918-e925e7877725',
-  '1723302641915-ad18f40f2203', '1611172444539-823c575d298e', '1518157770830-df40b281672e',
-  '1540382658444-5f53c7f12ac3', '1679243984878-b836be465a37', '1607417190565-630353c3d223',
-  '1554226114-04bd78f87c24', '1697989120456-5fb3b24749fb', '1692652966645-d05118429bbd',
-];
-
-// Pigeon-medicine / pills photos for medicine-themed posts. Full URLs or bare
-// Unsplash ids (confirm on device; any that don't load fall back to the post's
-// text + the app's image error placeholder).
-const MEDICINE_PHOTO_IDS = [
-  '1584308666744-24d5c474f2ae', '1587854692152-cbe660dbde88', '1550572017-edd951aa8f7f',
-  '1631549916768-4119b2e514cd', '1471864190281-a93a3070b6de', '1583947215259-38e31be8751f',
-];
-
-// Share of NON-medicine photo posts that use a racing shot (the rest are desi).
-// Keeps racing in the 2–4% band the product wants. Only applied once DESI_PHOTO_URLS
-// is populated — until then desi falls back to the racing pool anyway.
-const RACING_SHARE = 0.03;
-
-/** Direct Unsplash CDN image, resized/cropped server-side. */
-const img = (id: string, w = 800, h = 600) =>
-  `https://images.unsplash.com/photo-${id}?auto=format&fit=crop&w=${w}&h=${h}&q=70`;
-
-/** Accept either a full https URL (served as-is) or a bare Unsplash id. */
-const resolve = (idOrUrl: string, w = 800, h = 600) =>
-  idOrUrl.startsWith('http') ? idOrUrl : img(idOrUrl, w, h);
-
 /** Medicine/health captions lead with a pill/health emoji or name a med. */
 const isMedicineCaption = (c: string): boolean =>
   /💊|🧪|🧄|🌿|Ronidazole|Ivermectin|Levamisole|Tylosin|Doxycycline|Amprolium|Metronidazole|دوا|العلاج/i.test(c);
-
-const postImageFor = (caption: string) => {
-  if (isMedicineCaption(caption)) return resolve(rand(MEDICINE_PHOTO_IDS));
-  // Desi dominates; racing appears only ~RACING_SHARE of the time. When the desi
-  // pool is empty we fall back to the racing pool so the feed still shows photos.
-  const hasDesi = DESI_PHOTO_URLS.length > 0;
-  const useRacing = !hasDesi || Math.random() < RACING_SHARE;
-  return resolve(rand(useRacing ? RACING_PHOTO_IDS : DESI_PHOTO_URLS));
-};
-const coverImage = () => {
-  const pool = DESI_PHOTO_URLS.length ? DESI_PHOTO_URLS : RACING_PHOTO_IDS;
-  return resolve(rand(pool), 1200, 600);
-};
 
 // Multilingual pigeon posts — each has its own topic/"title" lead so no two read
 // the same. English, Urdu (script + roman) and Arabic. Topics are strictly pigeon:
@@ -145,6 +81,37 @@ const COUNTRIES: Record<string, { cities: string[]; names: string[] }> = {
 };
 const COUNTRY_CODES = Object.keys(COUNTRIES);
 
+/** Participants are named after where the race flies; a dozen first names each. */
+const PK_NAMES = {
+  first: ['Bilal', 'Kashif', 'Sohail', 'Usman', 'Imran', 'Adnan', 'Rizwan', 'Waqas', 'Naveed', 'Shahid', 'Asif', 'Zubair', 'Haji Aslam', 'Ustad Rafiq'],
+  last: ['Raza', 'Ali', 'Ahmed', 'Tariq', 'Shah', 'Butt', 'Malik', 'Chaudhry', 'Khan', 'Mughal', 'Bhatti', 'Awan'],
+};
+const GULF_NAMES = {
+  first: ['Khalid', 'Omar', 'Rashid', 'Yousef', 'Fahad', 'Nasser', 'Bader', 'Saud', 'Turki', 'Majed', 'Hamad', 'Salem', 'Abdullah'],
+  last: ['Al Mansoori', 'Al Nuaimi', 'Al Sabah', 'Al Rashidi', 'Al Otaibi', 'Al Qahtani', 'Al Harbi', 'Al Dossari', 'Al Mutairi', 'Al Ketbi'],
+};
+const WEST_NAMES = {
+  first: ['James', 'David', 'Liam', 'Ryan', 'Mike', 'Carlos', 'Kevin', 'Jack', 'Nathan', 'Daniel', 'Mohammed', 'Steve', 'Paul'],
+  last: ['Carter', 'Hughes', 'Walsh', 'Scott', 'Anderson', 'Rivera', 'Brooks', 'Doyle', 'Thompson', 'Lee', 'Cross', 'Patel'],
+};
+const NAME_POOLS: Record<string, { first: string[]; last: string[] }> = {
+  PK: PK_NAMES,
+  IN: {
+    first: ['Rohan', 'Arjun', 'Vikram', 'Imraan', 'Sanjay', 'Deepak', 'Suresh', 'Farhan', 'Rajesh', 'Amit', 'Karthik', 'Salman', 'Manoj'],
+    last: ['Mehta', 'Nair', 'Rao', 'Khan', 'Patel', 'Verma', 'Sharma', 'Reddy', 'Qureshi', 'Singh', 'Das', 'Iyer'],
+  },
+  BD: {
+    first: ['Rakib', 'Tanvir', 'Shakil', 'Nahid', 'Jubayer', 'Mahmud', 'Arif', 'Sabbir', 'Habib', 'Rafiq', 'Kamrul', 'Shamim', 'Delwar'],
+    last: ['Hasan', 'Islam', 'Ahmed', 'Rahman', 'Alam', 'Hossain', 'Chowdhury', 'Sarkar', 'Miah', 'Uddin'],
+  },
+  AE: GULF_NAMES,
+  KW: GULF_NAMES,
+  SA: GULF_NAMES,
+  UK: WEST_NAMES,
+  US: WEST_NAMES,
+  AU: WEST_NAMES,
+};
+
 @Injectable()
 export class ContentProvider implements IContentProvider {
   /** Last few captions handed out, so the feed never shows the same text twice in a row. */
@@ -161,7 +128,7 @@ export class ContentProvider implements IContentProvider {
     // ~70% of posts carry a photo, ~30% are text-only — mirrors a real feed and
     // reads better than every single post having an image.
     const withImage = Math.random() < 0.7;
-    return { caption, imageUrl: withImage ? postImageFor(caption) : null };
+    return { caption, imageUrl: withImage ? (isMedicineCaption(caption) ? medicinePhoto() : pigeonPhoto()) : null };
   }
 
   pickTournament(): BotTournament {
@@ -172,8 +139,6 @@ export class ContentProvider implements IContentProvider {
     const pigeonCount = rand(PIGEON_COUNTS);
     // Mostly every_day; sometimes alternate_days — like real clubs.
     const scheduleType: 'every_day' | 'alternate_days' = Math.random() < 0.75 ? 'every_day' : 'alternate_days';
-    const nParticipants = 3 + Math.floor(Math.random() * 6); // 3–8
-    const participantNames = [...c.names].sort(() => Math.random() - 0.5).slice(0, nParticipants);
     const numDays = rand([1, 3, 5, 7]);
     return {
       title,
@@ -181,12 +146,10 @@ export class ContentProvider implements IContentProvider {
       scheduleType,
       city,
       countryCode: cc,
-      coverUrl: coverImage(),
+      coverUrl: coverPhoto(),
       flyTime: rand(['05:30', '06:00', '06:30', '07:00']),
       endTime: rand(['17:00', '18:00', '18:30', '19:00']),
       numDays,
-      organizerContact: '+000000000000',
-      participantNames,
     };
   }
 
@@ -199,6 +162,11 @@ export class ContentProvider implements IContentProvider {
     };
   }
 
+  namePool(text: string) {
+    const code = COUNTRY_CODES.find((cc) => COUNTRIES[cc].cities.some((city) => text.includes(city)));
+    return NAME_POOLS[code ?? 'PK'];
+  }
+
   pigeonNames(n: number): string[] {
     return [...PIGEON_NAMES].sort(() => Math.random() - 0.5).slice(0, Math.min(n, PIGEON_NAMES.length));
   }
@@ -206,7 +174,7 @@ export class ContentProvider implements IContentProvider {
   pools() {
     return {
       captions: CAPTIONS.length,
-      postImages: DESI_PHOTO_URLS.length + RACING_PHOTO_IDS.length + MEDICINE_PHOTO_IDS.length,
+      postImages: PHOTO_COUNT,
       tournamentTitles: TITLE_PREFIX.length * TITLE_SUFFIX.length,
       cities: Object.values(COUNTRIES).reduce((n, c) => n + c.cities.length, 0),
       countries: COUNTRY_CODES,

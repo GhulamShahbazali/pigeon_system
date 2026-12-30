@@ -35,8 +35,17 @@ class LocaleCubit extends Cubit<AppLanguage> {
   final SecureStorageService _storage;
   static const _langKey = 'pigeonfly_selected_language';
 
+  /// The app has one [LocaleCubit]; this mirrors its state.
+  static AppLanguage current = AppLanguage.english;
+
   LocaleCubit(this._storage) : super(AppLanguage.english) {
     _loadLanguage();
+  }
+
+  @override
+  void onChange(Change<AppLanguage> change) {
+    current = change.nextState;
+    super.onChange(change);
   }
 
   Future<void> _loadLanguage() async {

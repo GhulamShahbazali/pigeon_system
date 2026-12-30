@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 import '../theme/app_colors.dart';
 import '../theme/app_text_styles.dart';
+import '../../core/localization/app_strings.dart';
+import '../../core/logging/app_logger.dart';
 
 class ImagePickerHelper {
   static final ImagePicker _picker = ImagePicker();
@@ -34,7 +36,7 @@ class ImagePickerHelper {
                   ),
                 ),
                 const SizedBox(height: 16),
-                Text('Select Image Source', style: AppTextStyles.cardTitle),
+                Text(AppStrings.current.selectImageSource, style: AppTextStyles.cardTitle),
                 const SizedBox(height: 16),
                 ListTile(
                   leading: Container(
@@ -46,8 +48,8 @@ class ImagePickerHelper {
                     ),
                     child: const Icon(Icons.camera_alt_rounded, color: AppColors.brand),
                   ),
-                  title: Text('Take Photo', style: AppTextStyles.bodyBold),
-                  subtitle: Text('Open device camera', style: AppTextStyles.caption),
+                  title: Text(AppStrings.current.takePhoto, style: AppTextStyles.bodyBold),
+                  subtitle: Text(AppStrings.current.openCamera, style: AppTextStyles.caption),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.camera),
                 ),
                 const Divider(height: 1, color: AppColors.line),
@@ -61,8 +63,8 @@ class ImagePickerHelper {
                     ),
                     child: const Icon(Icons.photo_library_rounded, color: AppColors.ink2),
                   ),
-                  title: Text('Choose from Gallery', style: AppTextStyles.bodyBold),
-                  subtitle: Text('Select from photos', style: AppTextStyles.caption),
+                  title: Text(AppStrings.current.chooseFromGallery, style: AppTextStyles.bodyBold),
+                  subtitle: Text(AppStrings.current.selectFromPhotos, style: AppTextStyles.caption),
                   onTap: () => Navigator.of(ctx).pop(ImageSource.gallery),
                 ),
                 const SizedBox(height: 8),
@@ -86,7 +88,7 @@ class ImagePickerHelper {
         return File(picked.path);
       }
     } catch (e) {
-      debugPrint('Error picking image: $e');
+      AppLogger.error('PHOTO', 'could not pick an image', e);
     }
     return null;
   }
@@ -102,7 +104,7 @@ class ImagePickerHelper {
       );
       if (picked != null) return File(picked.path);
     } catch (e) {
-      debugPrint('Error picking from camera: $e');
+      AppLogger.error('PHOTO', 'camera failed', e);
     }
     return null;
   }
@@ -116,7 +118,7 @@ class ImagePickerHelper {
       );
       if (picked != null) return File(picked.path);
     } catch (e) {
-      debugPrint('Error picking video: $e');
+      AppLogger.error('PHOTO', 'could not pick a video', e);
     }
     return null;
   }
@@ -132,7 +134,7 @@ class ImagePickerHelper {
       );
       if (picked != null) return File(picked.path);
     } catch (e) {
-      debugPrint('Error picking from gallery: $e');
+      AppLogger.error('PHOTO', 'gallery failed', e);
     }
     return null;
   }

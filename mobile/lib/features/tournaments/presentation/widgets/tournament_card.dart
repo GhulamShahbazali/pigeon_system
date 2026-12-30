@@ -6,6 +6,7 @@ import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../data/models/tournament_card_model.dart';
+import 'tournament_cover.dart';
 import 'tournament_phase_tag.dart';
 
 class TournamentCard extends StatelessWidget {
@@ -19,6 +20,7 @@ class TournamentCard extends StatelessWidget {
   final String? average;
   final TournamentPhase? phase;
   final String? avatarUrl;
+  final String? coverUrl;
   final Gradient coverGradient;
   final VoidCallback onTap;
   final VoidCallback? onOrganizerTap;
@@ -35,6 +37,7 @@ class TournamentCard extends StatelessWidget {
     this.average,
     this.phase,
     this.avatarUrl,
+    this.coverUrl,
     this.coverGradient = AppColors.duskMesh,
     required this.onTap,
     this.onOrganizerTap,
@@ -67,28 +70,34 @@ class TournamentCard extends StatelessWidget {
                   gradient: coverGradient,
                   borderRadius: const BorderRadius.vertical(top: Radius.circular(21)),
                 ),
-                padding: const EdgeInsets.all(14),
+                clipBehavior: Clip.antiAlias,
                 child: Stack(
                   children: [
-                    // Watermark dove icon
-                    const Positioned(
-                      right: -14,
-                      bottom: -24,
-                      child: PigeonWatermark(
-                        width: 140,
-                        height: 140,
-                        color: Color(0x24FFFFFF),
+                    TournamentCover(
+                      url: coverUrl,
+                      fallback: const Stack(
+                        children: [
+                          Positioned(
+                            right: 0,
+                            bottom: -10,
+                            child: PigeonWatermark(
+                              width: 140,
+                              height: 140,
+                              color: Color(0x24FFFFFF),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
 
                     if (phase != null)
-                      PositionedDirectional(top: 0, start: 0, child: TournamentPhaseTag(phase!)),
+                      PositionedDirectional(top: 14, start: 14, child: TournamentPhaseTag(phase!)),
 
                     // Title & Organizer
                     Positioned(
-                      bottom: 0,
-                      left: 0,
-                      right: 0,
+                      bottom: 14,
+                      left: 14,
+                      right: 14,
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [

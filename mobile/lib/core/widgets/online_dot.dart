@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../localization/app_strings.dart';
 import '../theme/app_colors.dart';
 
 /// Small green circle shown beside the name of someone who is online.
@@ -7,7 +8,7 @@ class OnlineDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
-        label: 'online',
+        label: AppStrings.current.onlineLabel,
         child: Container(
           width: 9,
           height: 9,

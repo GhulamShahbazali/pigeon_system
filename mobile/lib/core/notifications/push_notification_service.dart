@@ -7,10 +7,12 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:permission_handler/permission_handler.dart';
+import 'notification_route.dart';
 import '../network/api_client.dart';
 import '../local_storage/secure_storage_service.dart';
 import '../../config/env/app_env.dart';
 import '../../app/router/app_router.dart';
+import '../../core/logging/app_logger.dart';
 
 @pragma('vm:entry-point')
 Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
@@ -19,7 +21,9 @@ Future<void> firebaseMessagingBackgroundHandler(RemoteMessage message) async {
   // tick turns double-grey even though no UI is running.
   try {
     await Firebase.initializeApp();
-  } catch (_) {}
+  } catch (e) {
+    AppLogger.warn('PUSH', 'background message failed', e);
+  }
   await PushNotificationService.markDeliveredFromPush(message.data);
 }
 
@@ -80,7 +84,9 @@ class PushNotificationService {
           if (payload == null || payload.isEmpty) return;
           try {
             _handleNavigation(Map<String, dynamic>.from(jsonDecode(payload) as Map));
-          } catch (_) {}
+          } catch (e) {
+            AppLogger.warn('PUSH', 'tapped notification has unreadable data', e);
+          }
         },
       );
       await _localNotifications
@@ -90,6 +96,7 @@ class PushNotificationService {
       // Handle message when app is in foreground → show a real heads-up popup
       // whose payload carries the deep-link data for when it's tapped.
       FirebaseMessaging.onMessage.listen((RemoteMessage message) {
+        AppLogger.info('PUSH', 'received ${message.data['type'] ?? 'message'}');
         final title = message.notification?.title ?? message.data['title'] ?? 'PigeonFly';
         final body = message.notification?.body ?? message.data['body'] ?? '';
         _showLocalNotification(title, body, message.data);
@@ -112,8 +119,9 @@ class PushNotificationService {
           });
         });
       }
-    } catch (_) {
-      // Running on environment without Play Services or web
+    } catch (e, stack) {
+      // Also the case without Play Services or on the web.
+      AppLogger.error('PUSH', 'notifications not set up', e, stack);
     }
   }
 
@@ -136,18 +144,14 @@ class PushNotificationService {
         appRouter.push('/messages/chat/${Uri.encodeComponent(name)}$qs');
         return;
       }
-      if (entityType == 'tournament' && entityId.isNotEmpty) {
-        appRouter.push('/tournaments/detail/$entityId');
-        return;
-      }
-      if ((entityType == 'user' || type == 'new_follower') && entityId.isNotEmpty) {
-        appRouter.push('/user/$entityId');
-        return;
-      }
-      // Anything else (post likes, etc.) → the notifications list.
-      appRouter.push('/notifications');
-    } catch (_) {
-      // Navigation best-effort; never crash on a tapped notification.
+      // A message about their own account has no screen of its own.
+      final route = type == 'admin_message' && entityType == 'user'
+          ? null
+          : notificationRoute(type == 'new_follower' ? 'user' : entityType, entityId);
+      appRouter.push(route ?? '/notifications');
+    } catch (e, stack) {
+      // Never crash on a tapped notification.
+      AppLogger.error('PUSH', 'could not open the notification', e, stack);
     }
   }
 
@@ -203,8 +207,9 @@ class PushNotificationService {
         receiveTimeout: const Duration(seconds: 10),
       ));
       await dio.post('/conversations/$convId/delivered', data: {'up_to_message_id': msgId});
-    } catch (_) {
-      // Best-effort; never let a delivery ack crash the push pipeline.
+    } catch (e) {
+      // Never let a delivery ack crash the push pipeline.
+      AppLogger.warn('PUSH', 'delivery not confirmed to the server', e);
     }
   }
 
@@ -213,7 +218,8 @@ class PushNotificationService {
     try {
       final token = await _messaging.getToken();
       return token;
-    } catch (_) {
+    } catch (e) {
+      AppLogger.warn('PUSH', 'no FCM token', e);
       return null;
     }
   }
@@ -237,8 +243,8 @@ class PushNotificationService {
           'app_version': AppEnv.appVersion,
         },
       );
-    } catch (_) {
-      // Best-effort sync on launch or background
+    } catch (e) {
+      AppLogger.warn('PUSH', 'device not registered for push', e);
     }
   }
 }

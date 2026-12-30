@@ -12,11 +12,14 @@ import '../../../../core/theme/app_text_styles.dart';
 import '../../../../core/widgets/app_avatar.dart';
 import '../../../../core/widgets/online_dot.dart';
 import '../../../../core/widgets/image_picker_helper.dart';
+import '../../../notifications/data/unread_badges.dart';
 import '../../data/chat_repository.dart';
 import '../../data/models/chat_models.dart';
 import '../../../../core/result/result.dart';
 import '../widgets/voice_bubble.dart';
 import 'video_player_screen.dart';
+import '../../../../core/localization/app_strings.dart';
+import '../../../../core/logging/app_logger.dart';
 
 class ChatScreen extends StatefulWidget {
   final String contactName;
@@ -39,6 +42,8 @@ class ChatScreen extends StatefulWidget {
 }
 
 class _ChatScreenState extends State<ChatScreen> {
+  AppStrings get s => AppStrings.current;
+
   final ChatRepository _repo = sl<ChatRepository>();
   final SocketService _socket = sl<SocketService>();
   final SecureStorageService _storage = sl<SecureStorageService>();
@@ -155,7 +160,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (alreadyHad) return; // my own echo — nothing more to do
     _jumpToBottom();
     if (_conversationId != null) {
-      _repo.markRead(_conversationId!, msg.id);
+      _repo.markRead(_conversationId!, msg.id).then((_) => sl<UnreadBadges>().refreshChats());
     }
   }
 
@@ -170,6 +175,7 @@ class _ChatScreenState extends State<ChatScreen> {
           _otherDeliveredId = page.otherLastDeliveredMessageId;
           _loading = false;
         });
+        sl<UnreadBadges>().refreshChats(); // loading a chat marks it read
         // reverse ListView keeps us pinned to the newest message — no manual scroll,
         // so the chat opens straight at the end (like WhatsApp), no visible jump.
       },
@@ -255,7 +261,7 @@ class _ChatScreenState extends State<ChatScreen> {
     if (!mounted) return;
     if (up is! Success<UploadedMedia>) {
       setState(() => _sending = false);
-      _toast('Upload failed');
+      _toast(s.uploadFailed);
       return;
     }
     final res = await _repo.sendMedia(
@@ -287,7 +293,7 @@ class _ChatScreenState extends State<ChatScreen> {
   Future<void> _startRecording() async {
     try {
       if (!await _recorder.hasPermission()) {
-        _toast('Microphone permission needed');
+        _toast(s.micPermissionNeeded);
         return;
       }
       final dir = await getTemporaryDirectory();
@@ -310,8 +316,9 @@ class _ChatScreenState extends State<ChatScreen> {
       _recordTimer = Timer.periodic(const Duration(seconds: 1), (_) {
         if (mounted) setState(() => _recordElapsed += const Duration(seconds: 1));
       });
-    } catch (_) {
-      _toast('Could not start recording');
+    } catch (e, stack) {
+      AppLogger.error('VOICE', 'recording did not start', e, stack);
+      _toast(s.recordingNotStarted);
     }
   }
 
@@ -321,7 +328,9 @@ class _ChatScreenState extends State<ChatScreen> {
     _ampSub = null;
     try {
       await _recorder.stop();
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('VOICE', 'recording did not stop cleanly', e);
+    }
     setState(() {
       _isRecording = false;
       _recordPath = null;
@@ -337,12 +346,14 @@ class _ChatScreenState extends State<ChatScreen> {
     String? path;
     try {
       path = await _recorder.stop();
-    } catch (_) {}
+    } catch (e) {
+      AppLogger.warn('VOICE', 'recording did not stop cleanly', e);
+    }
     final finalPath = path ?? _recordPath;
     final elapsed = _recordElapsed;
     setState(() => _isRecording = false);
     if (finalPath == null || elapsed.inSeconds < 1) {
-      _toast('Recording too short');
+      _toast(s.recordingTooShort);
       setState(() => _recordElapsed = Duration.zero);
       return;
     }
@@ -360,6 +371,7 @@ class _ChatScreenState extends State<ChatScreen> {
 
   @override
   Widget build(BuildContext context) {
+    AppStrings.of(context); // rebuild when the language changes
     return Scaffold(
       backgroundColor: AppColors.chatBg,
       appBar: AppBar(
@@ -393,7 +405,7 @@ class _ChatScreenState extends State<ChatScreen> {
                     ],
                   ),
                   if (_online)
-                    Text('online',
+                    Text(s.onlineLabel,
                         style: AppTextStyles.caption.copyWith(
                             color: AppColors.ok, fontSize: 11, fontWeight: FontWeight.w600)),
                 ],
@@ -401,13 +413,6 @@ class _ChatScreenState extends State<ChatScreen> {
             ),
           ],
         ),
-        actions: [
-          IconButton(
-            icon: const Icon(Icons.phone_outlined, size: 20, color: AppColors.ink2),
-            onPressed: () {},
-          ),
-          const SizedBox(width: 4),
-        ],
       ),
       body: SafeArea(
         child: Column(
@@ -434,9 +439,9 @@ class _ChatScreenState extends State<ChatScreen> {
             children: [
               const Icon(Icons.chat_bubble_outline_rounded, size: 46, color: AppColors.muted),
               const SizedBox(height: 10),
-              Text('Say salam 👋', style: AppTextStyles.cardTitle, textAlign: TextAlign.center),
+              Text(s.saySalam, style: AppTextStyles.cardTitle, textAlign: TextAlign.center),
               const SizedBox(height: 4),
-              Text('Send the first message to start the chat.',
+              Text(s.sendFirstMessage,
                   style: AppTextStyles.caption, textAlign: TextAlign.center),
             ],
           ),
@@ -522,7 +527,7 @@ class _ChatScreenState extends State<ChatScreen> {
                           style: AppTextStyles.body.copyWith(color: AppColors.ink, height: 1.3),
                           cursorColor: AppColors.brand,
                           decoration: InputDecoration(
-                            hintText: 'Message',
+                            hintText: s.messageAction,
                             hintStyle: AppTextStyles.body.copyWith(color: AppColors.mut),
                             border: InputBorder.none,
                             isCollapsed: true,
@@ -650,7 +655,7 @@ class _ChatScreenState extends State<ChatScreen> {
         mainAxisAlignment: MainAxisAlignment.spaceAround,
         children: [
           _AttachOption(
-            icon: Icons.camera_alt_rounded, label: 'Camera', color: AppColors.brand, bg: AppColors.brand50,
+            icon: Icons.camera_alt_rounded, label: s.camera, color: AppColors.brand, bg: AppColors.brand50,
             onTap: () async {
               setState(() => _showAttachBar = false);
               final file = await ImagePickerHelper.pickFromCamera();
@@ -658,7 +663,7 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           _AttachOption(
-            icon: Icons.image_rounded, label: 'Gallery', color: AppColors.purpleImage, bg: AppColors.purpleBg,
+            icon: Icons.image_rounded, label: s.gallery, color: AppColors.purpleImage, bg: AppColors.purpleBg,
             onTap: () async {
               setState(() => _showAttachBar = false);
               final file = await ImagePickerHelper.pickFromGallery();
@@ -666,7 +671,7 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           _AttachOption(
-            icon: Icons.videocam_rounded, label: 'Video', color: AppColors.pinkVideo, bg: AppColors.pinkBg,
+            icon: Icons.videocam_rounded, label: s.video, color: AppColors.pinkVideo, bg: AppColors.pinkBg,
             onTap: () async {
               setState(() => _showAttachBar = false);
               final file = await ImagePickerHelper.pickVideoFromGallery();
@@ -674,7 +679,7 @@ class _ChatScreenState extends State<ChatScreen> {
             },
           ),
           _AttachOption(
-            icon: Icons.mic_rounded, label: 'Voice', color: AppColors.ok, bg: AppColors.ok50,
+            icon: Icons.mic_rounded, label: s.voice, color: AppColors.ok, bg: AppColors.ok50,
             onTap: () {
               setState(() => _showAttachBar = false);
               _startRecording();
@@ -762,9 +767,12 @@ class _ChatScreenState extends State<ChatScreen> {
                 : Container(
                     width: 200, height: 150, alignment: Alignment.center,
                     child: const CircularProgressIndicator(strokeWidth: 2, color: AppColors.brand)),
-            errorBuilder: (c, _, __) => Container(
+            errorBuilder: (c, e, __) {
+              AppLogger.image(mediaUrl, e);
+              return Container(
                 width: 200, height: 120, color: AppColors.soft,
-                child: const Icon(Icons.broken_image_outlined, color: AppColors.mut)),
+                child: const Icon(Icons.broken_image_outlined, color: AppColors.mut));
+            },
           ),
         );
       case 'video':

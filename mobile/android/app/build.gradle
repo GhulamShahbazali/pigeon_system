@@ -42,7 +42,7 @@ android {
 
     signingConfigs {
         if (storeKeyFile.exists()) {
-            store {
+            upload {
                 storeFile = file(storeKey["storeFile"])
                 storePassword = storeKey["storePassword"]
                 keyAlias = storeKey["keyAlias"]
@@ -54,7 +54,7 @@ android {
     buildTypes {
         release {
             // Without key.properties the debug key signs it: fine for testing, refused by the store.
-            signingConfig = storeKeyFile.exists() ? signingConfigs.store : signingConfigs.debug
+            signingConfig = storeKeyFile.exists() ? signingConfigs.upload : signingConfigs.debug
         }
     }
 }

@@ -6,9 +6,16 @@ plugins {
     id "dev.flutter.flutter-gradle-plugin"
 }
 
+// The store key: android/key.properties (never in git) has storeFile, storePassword, keyAlias, keyPassword.
+def storeKey = new Properties()
+def storeKeyFile = rootProject.file("key.properties")
+if (storeKeyFile.exists()) {
+    storeKeyFile.withInputStream { storeKey.load(it) }
+}
+
 android {
     namespace = "com.pegions_fly.app.pegions_fly"
-    compileSdk = flutter.compileSdkVersion
+    compileSdk = 36
     ndkVersion = flutter.ndkVersion
 
     compileOptions {
@@ -28,16 +35,26 @@ android {
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = 24  // google_mobile_ads (webview_flutter) requires 24
-        targetSdk = flutter.targetSdkVersion
+        targetSdk = 36  // Google Play takes no update below 36 since 2026-08-31
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (storeKeyFile.exists()) {
+            store {
+                storeFile = file(storeKey["storeFile"])
+                storePassword = storeKey["storePassword"]
+                keyAlias = storeKey["keyAlias"]
+                keyPassword = storeKey["keyPassword"]
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.debug
+            // Without key.properties the debug key signs it: fine for testing, refused by the store.
+            signingConfig = storeKeyFile.exists() ? signingConfigs.store : signingConfigs.debug
         }
     }
 }

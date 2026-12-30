@@ -16,6 +16,7 @@ Shared source of truth for all surfaces (mobile · backend · admin). **Read pro
 |------|--------|
 | `technical/tech-stack-decisions.md` | ⏳ Not written — confirm Flutter / NestJS / Next.js / Postgres |
 | `technical/tech-stack-decisions.md` | ✅ Locked stack (Flutter · NestJS · Postgres/Prisma · Socket.io · Redis · BullMQ · R2 · FCM) |
+| `technical/android-release.md` | ✅ Signing and building an update for Google Play |
 | `technical/performance-and-realtime.md` | ✅ Process roles · Socket.io rooms · Redis keys · BullMQ queues · fast-endpoint rules |
 | `technical/schema/` | ✅ Index + 9 sections (users/social · reference · tournaments · posts · records · messages · notifications · settings · moderation) |
 | `technical/api/` | ✅ Index + 9 sections (auth · users-social · tournaments · posts · records · messages · notifications · settings · moderation-admin) |

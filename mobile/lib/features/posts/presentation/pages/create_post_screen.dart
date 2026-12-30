@@ -9,6 +9,7 @@ import '../../../../core/widgets/image_picker_helper.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../settings/data/user_repository.dart';
 import '../../data/posts_repository.dart';
+import '../widgets/full_photo.dart';
 
 class CreatePostScreen extends StatefulWidget {
   const CreatePostScreen({super.key});
@@ -196,15 +197,7 @@ class _CreatePostScreenState extends State<CreatePostScreen> {
                     if (_selectedImage != null)
                       Stack(
                         children: [
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(16),
-                            child: Image.file(
-                              _selectedImage!,
-                              height: 200,
-                              width: double.infinity,
-                              fit: BoxFit.cover,
-                            ),
-                          ),
+                          FullPhoto(image: FileImage(_selectedImage!), name: _selectedImage!.path),
                           Positioned(
                             top: 8,
                             right: 8,

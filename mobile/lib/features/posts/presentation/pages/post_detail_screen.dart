@@ -15,8 +15,8 @@ import '../../../../core/widgets/pigeon_watermark.dart';
 import '../../../settings/data/user_repository.dart';
 import '../../data/posts_repository.dart';
 import '../../../../core/widgets/report.dart';
+import '../widgets/full_photo.dart';
 import '../widgets/post_options_sheet.dart';
-import '../../../../core/logging/app_logger.dart';
 
 class PostDetailScreen extends StatefulWidget {
   final String postId;
@@ -302,43 +302,11 @@ class _PostDetailScreenState extends State<PostDetailScreen> {
 
             // Media Preview — show actual image if available
             if (widget.imageUrl != null && widget.imageUrl!.isNotEmpty)
-              Container(
-                margin: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-                clipBehavior: Clip.antiAlias,
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(16),
-                  color: AppColors.soft,
-                ),
-                child: Image.network(
-                  AppEnv.resolveMediaUrl(widget.imageUrl)!,
-                  height: 240,
-                  width: double.infinity,
-                  fit: BoxFit.cover,
-                  loadingBuilder: (context, child, progress) => progress == null
-                      ? child
-                      : Container(
-                          height: 240,
-                          width: double.infinity,
-                          decoration: const BoxDecoration(gradient: AppColors.heroMeshSky),
-                          child: const Center(
-                            child: SizedBox(
-                              width: 26,
-                              height: 26,
-                              child: CircularProgressIndicator(strokeWidth: 2.4, color: Colors.white),
-                            ),
-                          ),
-                        ),
-                  errorBuilder: (context, error, stack) {
-                    AppLogger.image(AppEnv.resolveMediaUrl(widget.imageUrl)!, error);
-                    return Container(
-                    height: 240,
-                    width: double.infinity,
-                    decoration: const BoxDecoration(gradient: AppColors.heroMeshSky),
-                    child: const Center(
-                      child: PigeonWatermark(width: 108, height: 108, color: Color(0xE6FFFFFF)),
-                    ),
-                  );
-                  },
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
+                child: FullPhoto(
+                  image: NetworkImage(AppEnv.resolveMediaUrl(widget.imageUrl)!),
+                  name: widget.imageUrl!,
                 ),
               )
             else

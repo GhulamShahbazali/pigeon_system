@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/ads/ad_widgets.dart';
 import '../../../../core/ads/ads_service.dart';
 import '../../../../core/widgets/options_sheet.dart';
@@ -157,7 +158,7 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
 
   Future<void> _navigateToAddParticipant() async {
     final added = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => AddParticipantScreen(tournamentId: widget.tournamentId)),
+      ScreenRoute('/tournaments/participants/add', builder: (_) => AddParticipantScreen(tournamentId: widget.tournamentId)),
     );
     if (added != true || !mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -212,7 +213,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
 
   void _openParticipantDetail(String participantId, String name, int rank) {
     Navigator.of(context).push(
-      MaterialPageRoute(
+      ScreenRoute(
+        '/tournaments/participants/:id',
+        banner: 'tournament',
         builder: (ctx) => ParticipantDetailScreen(
           participantId: participantId,
           participantName: name,
@@ -609,7 +612,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                             context,
                                             onEdit: () async {
                                               final changed = await Navigator.of(context).push<bool>(
-                                                MaterialPageRoute(
+                                                ScreenRoute(
+                                                  '/tournaments/create',
+                                                  banner: 'create_tournament',
                                                   builder: (ctx) => CreateTournamentScreen(
                                                     isEditing: true,
                                                     tournamentId: t.id,
@@ -633,7 +638,9 @@ class _TournamentDetailScreenState extends State<TournamentDetailScreen>
                                             onAddParticipant: _navigateToAddParticipant,
                                             onManageParticipants: () async {
                                               await Navigator.of(context).push(
-                                                MaterialPageRoute(
+                                                ScreenRoute(
+                                                  '/tournaments/participants',
+                                                  banner: 'tournament',
                                                   builder: (ctx) => TournamentParticipantsScreen(
                                                     tournamentId: t.id,
                                                   ),

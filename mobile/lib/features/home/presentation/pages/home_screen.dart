@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_event.dart';
 import '../../../../app/bloc/navigation_state.dart';
@@ -219,7 +220,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Future<void> _openTournament(String id) async {
     final deleted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: id)),
+      ScreenRoute('/tournaments/detail/:id', banner: 'tournament', builder: (_) => TournamentDetailScreen(tournamentId: id)),
     );
     if (deleted == true && mounted) {
       setState(() => _tournaments = _tournaments.where((t) => t.id != id).toList());

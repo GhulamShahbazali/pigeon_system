@@ -23,6 +23,9 @@ class GoogleAdsInfo {
 
   GoogleAdsInfo.fromJson(this.json) : _units = _readUnits(json);
 
+  /// Sample ads for everyone: whoever tries them out wants to see them.
+  bool get test => json['test'] == true;
+
   /// The ad unit to ask for, or null when this kind is off.
   String? unit(GoogleAdKind kind) => _units[kind];
 
@@ -43,6 +46,7 @@ class GoogleAdsInfo {
   int _int(String key, int other) => (json[key] as num?)?.toInt() ?? other;
 
   static Map<GoogleAdKind, String> _readUnits(Map<String, dynamic> json) {
+    final sample = kDebugMode || json['test'] == true;
     final units = json['units'] as Map? ?? const {};
     const names = {
       GoogleAdKind.banner: 'banner',
@@ -54,7 +58,7 @@ class GoogleAdsInfo {
     };
     return {
       for (final MapEntry(key: kind, value: name) in names.entries)
-        if (units[name] case final String id) kind: json['test'] == true || kDebugMode ? kind.sampleUnit : id,
+        if (units[name] case final String id) kind: sample ? kind.sampleUnit : id,
     };
   }
 }

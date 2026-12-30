@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -62,7 +63,7 @@ class _UserTournamentsScreenState extends State<UserTournamentsScreen> {
 
   Future<void> _openTournament(String id) async {
     final deleted = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(builder: (_) => TournamentDetailScreen(tournamentId: id)),
+      ScreenRoute('/tournaments/detail/:id', banner: 'tournament', builder: (_) => TournamentDetailScreen(tournamentId: id)),
     );
     if (deleted == true && mounted) {
       setState(() => _tournaments = _tournaments.where((t) => t.id != id).toList());

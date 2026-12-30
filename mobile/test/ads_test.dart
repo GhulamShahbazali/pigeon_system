@@ -60,6 +60,8 @@ void main() {
     expect(const AdSlots(4, 0).count, 4);
     expect(const AdSlots(4, 0).adAt(3), isNull);
     expect(const AdSlots(0, 8).count, 0);
+    expect([const AdSlots(4, 8).count, const AdSlots(4, 8).adAt(4)], [5, 0], reason: 'a short list has one at its end');
+    expect(const AdSlots(2, 8).count, 2, reason: 'a very short one has none');
   });
 
   test('at most two full screen ads a day', () async {

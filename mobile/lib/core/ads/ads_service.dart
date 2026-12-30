@@ -66,7 +66,11 @@ class AdSlots {
   final int length;
   final int gap;
 
-  const AdSlots(this.length, this.gap);
+  /// One after every [every] items. A shorter list has one at its end, a very
+  /// short one has none.
+  const AdSlots(this.length, int every) : gap = every > length && length >= _short ? length : every;
+
+  static const _short = 3;
 
   int get count => gap <= 0 ? length : length + length ~/ gap;
 
@@ -83,6 +87,7 @@ class AdsService extends ChangeNotifier {
   static const _shownKey = 'full_screen_ads';
   static const _googleKey = 'google_ads';
   static const _adFreeKey = 'ad_free';
+  static const _openingKey = 'google_opening_ad';
   static const _countAgain = Duration(hours: 1);
 
   final ApiClient _api;
@@ -96,6 +101,14 @@ class AdsService extends ChangeNotifier {
 
   /// Nothing at all during the time without ads someone earned.
   AdsInfo get info => adFreeUntil == null ? _info : const AdsInfo();
+
+  /// When Google's opening ad showed last, also before a restart.
+  DateTime? get lastOpening => _lastOpening;
+  DateTime? _lastOpening;
+  set lastOpening(DateTime? time) {
+    _lastOpening = time;
+    _cache.writeList(_openingKey, [if (time != null) time.toIso8601String()]);
+  }
 
   DateTime? get adFreeUntil => (_adFreeUntil?.isAfter(DateTime.now()) ?? false) ? _adFreeUntil : null;
 
@@ -114,6 +127,8 @@ class AdsService extends ChangeNotifier {
   Future<void> restore() async {
     final google = await _cache.readList(_googleKey);
     final free = await _cache.readList(_adFreeKey);
+    final opening = await _cache.readList(_openingKey);
+    if (opening?.firstOrNull case final String time) _lastOpening = DateTime.tryParse(time);
     if (free?.firstOrNull case final String until) _setAdFree(DateTime.tryParse(until));
     if (_started || google?.firstOrNull is! Map) return;
     _info = AdsInfo(google: GoogleAdsInfo.fromJson((google!.first as Map).cast<String, dynamic>()));

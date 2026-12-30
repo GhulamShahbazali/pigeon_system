@@ -42,15 +42,18 @@ The server decides; the app only draws. `GET /v1/app/me/status` returns the dial
 
 ### Google ads
 
+The page starts with "Which ad on which screen", written from the settings as they are now.
+
 | Kind | Where | Off when |
 |---|---|---|
 | Banner | Under every screen without the bottom menu; each screen has a switch. Hidden while the keyboard is open. Off by default for chat and the "new post / tournament / record" forms (Google forbids banners beside a text box) | |
-| Native advanced | Between posts, tournament list | an own ad is running |
+| Native advanced | Between posts (after every 8), tournament list (after every 5). A list with 3 or more, but fewer than that, has one at its end | an own ad is running |
 | Interstitial | Going back to a screen, after a number of opened screens (6) and minutes (3) | the screen they return to is a chat or a form |
 | Rewarded interstitial | Takes turns with the interstitial; asks first with a 5 second countdown and "No thanks" | same |
 | Rewarded | In the app's settings, only when they tap it | |
-| App open | On the splash screen (waits 3 seconds at most) and coming back after 30 seconds, once in 4 hours. Not on the very first start | an own ad shows at the start |
+| App open | On the splash screen (waits 5 seconds at most) and coming back after 30 seconds, once in 4 hours, also over a restart. Not on the very first start. With Test ads on: every start | an own ad shows at the start |
 
+- In the app every screen is opened by the router or a `ScreenRoute`, never a `MaterialPageRoute`: without a name it has no banner.
 - The reward is time without any ads (30 minutes), own ads included. It is kept over a restart.
 - **Test ads** shows Google's sample ads to everyone. It is on until turned off; debug builds always use sample ads.
 - The AdMob **app** id is part of the app (`AndroidManifest.xml`), Google does not allow changing it from outside. The six **ad unit** ids come from the panel.

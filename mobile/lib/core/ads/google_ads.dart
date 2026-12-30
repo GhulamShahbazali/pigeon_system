@@ -12,13 +12,13 @@ import 'google_ads_info.dart';
 /// and a reward only after the person could say no.
 class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
   static const _loadAgain = Duration(minutes: 1);
-  static const _openingWait = Duration(seconds: 3);
+  static const _openingWait = Duration(seconds: 5);
   static const _wasAway = Duration(seconds: 30);
 
   /// Someone is typing, choosing a photo or timing a landing there.
   static const _busyScreens = {
     '/messages/chat/:name', '/tournaments/create', '/posts/create', '/posts/edit', '/records/create',
-    '/settings/edit-profile', //
+    '/settings/edit-profile', '/tournaments/participants/add', '/messages/video', //
   };
 
   final AdsService own;
@@ -51,8 +51,10 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
   int _opened = 0;
   bool _rewardNext = false;
   bool _showing = false;
+
+  /// The splash waits for the opening ad: the others load after it.
+  bool _openingNow = false;
   DateTime? _last;
-  DateTime? _lastOpening;
   DateTime? _left;
 
   GoogleAdsInfo? get _info => own.info.google;
@@ -85,9 +87,10 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
   }
 
   void _loadAll() {
-    for (final kind in const [GoogleAdKind.interstitial, GoogleAdKind.rewardedInterstitial, GoogleAdKind.appOpen]) {
-      _load(kind);
-    }
+    _load(GoogleAdKind.appOpen);
+    if (_openingNow) return;
+    _load(GoogleAdKind.interstitial);
+    _load(GoogleAdKind.rewardedInterstitial);
   }
 
   /// Has the ad ready before it is needed.
@@ -111,6 +114,7 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
       _failed[kind] = _now();
     } else {
       _loaded[kind] = (ad: ad, unit: unit, at: _now());
+      AppLogger.info('ADS', '${kind.name} ready');
     }
   }
 
@@ -129,6 +133,7 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
     final ad = _ad(kind);
     if (ad == null) return false;
     _loaded.remove(kind);
+    AppLogger.info('ADS', '${kind.name} shown');
     final promised = reward;
     _showing = true;
     final earned = await ad.show();
@@ -197,7 +202,7 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
     final info = _info;
     return info != null &&
         info.unit(GoogleAdKind.appOpen) != null &&
-        _longAgo(_lastOpening, info.appOpenEvery) &&
+        (info.test || _longAgo(own.lastOpening, info.appOpenEvery)) &&
         _pauseOver(info.between) &&
         _free;
   }
@@ -205,6 +210,7 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
   /// While the splash still shows. Never keeps anyone waiting long for an ad.
   Future<void> opening() async {
     if (!_openingDue) return;
+    _openingNow = true;
     var tooLate = false;
     await Future.any([
       Future(() async {
@@ -213,12 +219,14 @@ class GoogleAds extends ChangeNotifier with WidgetsBindingObserver {
       }),
       Future<void>.delayed(_openingWait, () => tooLate = true),
     ]);
+    _openingNow = false;
+    _loadAll();
     if (!tooLate) await _showOpening();
   }
 
   Future<void> _showOpening() async {
     if (!_openingDue || _ad(GoogleAdKind.appOpen) == null) return;
-    _lastOpening = _now();
+    own.lastOpening = _now();
     await _show(GoogleAdKind.appOpen);
   }
 

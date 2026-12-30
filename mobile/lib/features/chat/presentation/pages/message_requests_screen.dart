@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_text_styles.dart';
@@ -40,7 +41,9 @@ class _MessageRequestsScreenState extends State<MessageRequestsScreen> {
 
   Future<void> _openRequest(ConversationModel req) async {
     final result = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      ScreenRoute(
+        '/messages/requests/:id',
+        banner: 'requests',
         builder: (ctx) => RequestDetailScreen(
           conversationId: req.id,
           senderName: req.otherName,

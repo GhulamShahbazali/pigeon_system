@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/widgets/options_sheet.dart';
 import '../../../../core/widgets/report.dart';
 import '../../../../core/di/injection_container.dart';
@@ -124,7 +125,9 @@ class _OtherUserProfileScreenState extends State<OtherUserProfileScreen> {
           Expanded(
             child: ProfileActionButton(
               label: s.messageAction,
-              onTap: () => Navigator.of(context).push(MaterialPageRoute(
+              onTap: () => Navigator.of(context).push(ScreenRoute(
+                '/messages/chat/:name',
+                banner: 'chat',
                 builder: (_) => ChatScreen(
                   contactName: name,
                   otherUserId: widget.userId,

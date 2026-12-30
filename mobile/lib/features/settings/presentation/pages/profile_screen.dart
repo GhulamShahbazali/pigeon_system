@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:share_plus/share_plus.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../app/bloc/navigation_bloc.dart';
 import '../../../../app/bloc/navigation_state.dart';
 import '../../../../core/di/injection_container.dart';
@@ -144,7 +145,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         onTournamentTap: (t) => _open('/tournaments/detail/${t.id}?isOwner=true'),
         onPostTap: (post) => _open('/posts/detail', extra: post),
         onRecordTap: (r) async {
-          await Navigator.of(context).push(MaterialPageRoute(
+          await Navigator.of(context).push(ScreenRoute(
+            '/records/live/:id',
+            banner: 'live_record',
             builder: (_) => LiveRecordScreen(recordId: r.id, isOwner: true, loftName: s.myRecord),
           ));
           if (mounted) _loadProfile(silent: true);

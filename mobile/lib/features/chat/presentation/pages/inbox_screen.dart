@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/network/socket_service.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -109,7 +110,7 @@ class _InboxScreenState extends State<InboxScreen> {
         // Message requests entry
         InkWell(
           onTap: () => Navigator.of(context).push(
-            MaterialPageRoute(builder: (ctx) => const MessageRequestsScreen()),
+            ScreenRoute('/messages/requests', banner: 'requests', builder: (ctx) => const MessageRequestsScreen()),
           ),
           child: Container(
             margin: const EdgeInsets.symmetric(horizontal: 18, vertical: 6),
@@ -173,7 +174,9 @@ class _InboxScreenState extends State<InboxScreen> {
     return InkWell(
       onTap: () {
         Navigator.of(context)
-            .push(MaterialPageRoute(
+            .push(ScreenRoute(
+              '/messages/chat/:name',
+              banner: 'chat',
               builder: (ctx) => ChatScreen(
                 conversationId: c.id,
                 otherUserId: c.otherUserId,

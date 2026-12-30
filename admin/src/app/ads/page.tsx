@@ -2,6 +2,7 @@
 
 import { useState } from 'react';
 import AdDialog from '@/components/AdDialog';
+import AdMap from '@/components/AdMap';
 import GoogleAdsPanel, { GoogleAdsTimes } from '@/components/GoogleAdsPanel';
 import { AdPreview } from '@/components/PhonePreview';
 import { Confirm, Cover, Toggle } from '@/components/ui';
@@ -52,6 +53,7 @@ export default function AdsPage() {
       {s.enabled && !running.length && !s.google.on && <div className="hintbox" style={{ margin: '0 0 16px' }}>Ads are on, but Google ads are off and none of your own is running.</div>}
       <div className="cols" style={{ marginTop: 0 }}>
         <div className="stack">
+          <AdMap s={s} ownRunning={running.length > 0} />
           <GoogleAdsPanel google={s.google} busy={busy} save={saveGoogle} />
           <div className="panel padded">
             <h2>Where ads appear</h2>

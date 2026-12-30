@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/localization/app_strings.dart';
 import '../../../../core/result/result.dart';
@@ -61,7 +62,7 @@ class ChatSearchScreen extends StatelessWidget {
         if (r.chats.isEmpty && r.people.isEmpty) {
           return SearchEmpty(query.isEmpty ? s.noConversations : s.noPeopleFound);
         }
-        void open(ChatScreen chat) => Navigator.of(context).push(MaterialPageRoute(builder: (_) => chat));
+        void open(ChatScreen chat) => Navigator.of(context).push(ScreenRoute('/messages/chat/:name', banner: 'chat', builder: (_) => chat));
         return ListView(
           padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
           children: [

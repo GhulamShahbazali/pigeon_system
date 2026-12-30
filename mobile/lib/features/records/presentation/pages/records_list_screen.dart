@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/theme/app_colors.dart';
 import '../../../../core/theme/app_shadows.dart';
@@ -116,7 +117,7 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
                   InkWell(
                     onTap: () async {
                       final created = await Navigator.of(context).push<bool>(
-                        MaterialPageRoute(builder: (ctx) => const AddRecordScreen()),
+                        ScreenRoute('/records/create', banner: 'add_record', builder: (ctx) => const AddRecordScreen()),
                       );
                       if (created == true) {
                         _fetchRecords();
@@ -252,7 +253,9 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
           InkWell(
             onTap: () {
               Navigator.of(context).push(
-                MaterialPageRoute(
+                ScreenRoute(
+                    '/records/live/:id',
+                    banner: 'live_record',
                     builder: (ctx) =>
                         LiveRecordScreen(recordId: liveRecord.id, isOwner: true)),
               );
@@ -306,11 +309,13 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
             onTap: () {
               if (r.isLive) {
                 Navigator.of(context).push(
-                  MaterialPageRoute(builder: (ctx) => LiveRecordScreen(recordId: r.id, isOwner: true)),
+                  ScreenRoute('/records/live/:id', banner: 'live_record', builder: (ctx) => LiveRecordScreen(recordId: r.id, isOwner: true)),
                 );
               } else {
                 Navigator.of(context).push(
-                  MaterialPageRoute(
+                  ScreenRoute(
+                      '/records/detail/:id',
+                      banner: 'live_record',
                       builder: (ctx) => PrivateRecordDetailScreen(recordId: r.id)),
                 );
               }
@@ -351,7 +356,9 @@ class _RecordsListScreenState extends State<RecordsListScreen> {
         return InkWell(
           onTap: () {
             Navigator.of(context).push(
-              MaterialPageRoute(
+              ScreenRoute(
+                '/records/live/:id',
+                banner: 'live_record',
                 builder: (ctx) => LiveRecordScreen(
                   recordId: flyer.id,
                   loftName: s.loftOf(name),

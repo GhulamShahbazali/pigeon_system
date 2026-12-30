@@ -15,17 +15,20 @@ const KINDS: Record<UnitKind, [title: string, hint: string]> = {
   app_open: ['App open', 'While the app opens, or when they come back to it'],
 };
 
-const SCREENS: [key: string, label: string][] = [
+export const KIND_TITLES = Object.fromEntries(UNIT_KINDS.map((k) => [k, KINDS[k][0]])) as Record<UnitKind, string>;
+
+const USUAL: [key: string, label: string][] = [
   ['tournament', 'Tournament'], ['winner', 'Tournament winner'], ['my_tournaments', 'My tournaments'], ['post', 'Post'],
-  ['live_record', 'Live record'], ['profile', 'Someone\'s profile'], ['notifications', 'Notifications'], ['inbox', 'Messages'],
+  ['live_record', 'Record'], ['profile', 'Someone\'s profile'], ['notifications', 'Notifications'], ['inbox', 'Messages'],
   ['requests', 'Message requests'], ['search', 'Search'], ['find_friends', 'Find friends'], ['settings', 'Settings'],
   ['edit_profile', 'Edit profile'], ['language', 'Language'], ['notification_settings', 'Notification settings'],
 ];
 const RISKY: [key: string, label: string][] = [
   ['chat', 'Chat'], ['create_post', 'New post'], ['create_tournament', 'New tournament'], ['add_record', 'New record'],
 ];
+export const SCREENS = [...USUAL, ...RISKY];
 
-const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+export const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
 type TimeKey = 'every_screens' | 'minutes_between' | 'app_open_hours' | 'reward_minutes';
 const TIMES: { key: TimeKey; title: string; hint: string; from: number[]; say: (n: number) => string }[] = [
   { key: 'every_screens', title: 'Ad over the whole screen', hint: 'Once after this many opened screens', from: [3, 4, 6, 8, 12, 20], say: (n) => plural(n, 'screen') },
@@ -101,7 +104,7 @@ export default function GoogleAdsPanel({ google, busy, save }: { google: GoogleA
       </div>
       <div className="panel padded">
         <h2>Banner on each screen</h2>
-        <div className="screens">{SCREENS.map(([key, label]) => banner(key, label))}</div>
+        <div className="screens">{USUAL.map(([key, label]) => banner(key, label))}</div>
         <h3 className="sub">Better left off</h3>
         <p className="fieldhint">People type and tap here. Google counts taps by mistake against you.</p>
         <div className="screens">{RISKY.map(([key, label]) => banner(key, label))}</div>

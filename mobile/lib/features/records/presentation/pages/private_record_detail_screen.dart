@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -90,7 +91,7 @@ class _PrivateRecordDetailScreenState extends State<PrivateRecordDetailScreen> {
       return;
     }
     Navigator.of(context).pushReplacement(
-      MaterialPageRoute(builder: (_) => LiveRecordScreen(recordId: record.id, isOwner: true)),
+      ScreenRoute('/records/live/:id', banner: 'live_record', builder: (_) => LiveRecordScreen(recordId: record.id, isOwner: true)),
     );
   }
 

@@ -2,6 +2,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:record/record.dart';
 import 'package:path_provider/path_provider.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../config/env/app_env.dart';
 import '../../../../core/widgets/options_sheet.dart';
 import '../../../../core/widgets/report.dart';
@@ -793,7 +794,7 @@ class _ChatScreenState extends State<ChatScreen> {
           onTap: url.isEmpty
               ? null
               : () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => VideoPlayerScreen(url: url))),
+                  ScreenRoute('/messages/video', builder: (_) => VideoPlayerScreen(url: url))),
           child: Container(
             width: 200,
             height: 130,

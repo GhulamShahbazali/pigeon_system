@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -8,6 +9,7 @@ import 'package:pigeon_system/core/ads/google_ad_network.dart';
 import 'package:pigeon_system/core/ads/google_ad_widgets.dart';
 import 'package:pigeon_system/core/ads/google_ads.dart';
 import 'package:pigeon_system/core/ads/google_ads_info.dart';
+import 'package:pigeon_system/core/ads/screen_route.dart';
 import 'package:pigeon_system/core/di/injection_container.dart';
 import 'package:pigeon_system/core/local_storage/json_cache_service.dart';
 import 'package:pigeon_system/core/local_storage/secure_storage_service.dart';
@@ -68,8 +70,8 @@ class _Network implements GoogleAdNetwork {
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Map<String, dynamic> google({List<String> off = const [], List<String> bannerOff = const []}) => {
-      'test': true,
+Map<String, dynamic> google({List<String> off = const [], List<String> bannerOff = const [], bool test = true}) => {
+      'test': test,
       'units': {
         for (final k in ['banner', 'native', 'interstitial', 'rewarded', 'rewarded_interstitial', 'app_open'])
           k: off.contains(k) ? null : '',
@@ -191,7 +193,7 @@ void main() {
     await own.restore();
     await ads.opening();
     expect(network.shown, isEmpty, reason: 'first start: nothing is known yet');
-    set(google());
+    set(google(test: false));
     await pumpEventQueue();
     ads.dispose();
     own.dispose();
@@ -217,6 +219,22 @@ void main() {
     expect(network.shown.length, 1);
     await away(const Duration(minutes: 5));
     expect(network.shown.length, 2);
+
+    Future<void> restart() async {
+      ads.dispose();
+      own.dispose();
+      own = AdsService(_Api(), cache);
+      ads = make();
+      await own.restore();
+      await ads.opening();
+      await pumpEventQueue();
+    }
+
+    await restart();
+    expect(network.shown.length, 2, reason: 'a restart does not make it forget');
+    set(google());
+    await restart();
+    expect(network.shown.length, 3, reason: 'with test ads: every start');
   });
 
   testWidgets('a slow ad does not keep the app closed', (tester) async {
@@ -225,7 +243,7 @@ void main() {
     await own.restore();
     var open = false;
     unawaited(ads.opening().then((_) => open = true));
-    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 4));
     expect(open, isFalse);
     await tester.pump(const Duration(seconds: 2));
     expect(open, isTrue);
@@ -282,6 +300,30 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('banner'), findsNothing);
       expect(network.disposed, 1);
+    });
+
+    testWidgets('a screen opened without the router has its banner and its name too', (tester) async {
+      set(google());
+      final navigator = GlobalKey<NavigatorState>();
+      await tester.pumpWidget(MaterialApp(
+        navigatorKey: navigator,
+        navigatorObservers: [GoogleAdsObserver(() => ads)],
+        home: const Scaffold(),
+      ));
+      navigator.currentState!.push(ScreenRoute('/tournaments/detail/:id', banner: 'tournament', builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      expect([find.text('banner').evaluate().length, ads.screen], [1, '/tournaments/detail/:id']);
+      navigator.currentState!.push(ScreenRoute('/messages/video', builder: (_) => const Scaffold()));
+      await tester.pumpAndSettle();
+      expect([find.text('banner').evaluate().length, ads.screen], [0, '/messages/video']);
+    });
+
+    test('every screen is opened by the router or a ScreenRoute', () {
+      final without = [
+        for (final f in Directory('lib').listSync(recursive: true).whereType<File>())
+          if (!f.path.endsWith('screen_route.dart') && f.path.endsWith('.dart') && f.readAsStringSync().contains('MaterialPageRoute')) f.path,
+      ];
+      expect(without, isEmpty);
     });
 
     testWidgets('the offer counts down, and no thanks means no', (tester) async {

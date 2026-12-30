@@ -127,7 +127,7 @@ class GoogleAdNetwork {
         },
       ),
     );
-    return _view(ad, loaded.future, size.height.toDouble(), width: size.width.toDouble());
+    return _view(GoogleAdKind.banner, ad, loaded.future, size.height.toDouble(), width: size.width.toDouble());
   }
 
   /// Google's own layout in the app's colours: [big] with a photo or video.
@@ -153,12 +153,13 @@ class GoogleAdNetwork {
         tertiaryTextStyle: NativeTemplateTextStyle(textColor: AppColors.ink2, size: 13),
       ),
     );
-    return _view(ad, loaded.future, big ? 350 : 92);
+    return _view(GoogleAdKind.native, ad, loaded.future, big ? 350 : 92);
   }
 
-  Future<AdView?> _view(AdWithView ad, Future<bool> loaded, double height, {double? width}) async {
+  Future<AdView?> _view(GoogleAdKind kind, AdWithView ad, Future<bool> loaded, double height, {double? width}) async {
     await ad.load();
     if (await loaded) {
+      AppLogger.info('ADS', '${kind.name} shown');
       return (widget: SizedBox(width: width, height: height, child: AdWidget(ad: ad)), height: height, dispose: ad.dispose);
     }
     await ad.dispose();

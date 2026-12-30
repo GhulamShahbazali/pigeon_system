@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../../../../core/ads/screen_route.dart';
 import '../../../../core/di/injection_container.dart';
 import '../../../../core/result/result.dart';
 import '../../../../core/theme/app_colors.dart';
@@ -58,7 +59,8 @@ class _TournamentParticipantsScreenState extends State<TournamentParticipantsScr
 
   Future<void> _openForm([Map<String, dynamic>? participant]) async {
     final saved = await Navigator.of(context).push<bool>(
-      MaterialPageRoute(
+      ScreenRoute(
+        '/tournaments/participants/add',
         builder: (_) => AddParticipantScreen(
           tournamentId: widget.tournamentId,
           participant: participant,

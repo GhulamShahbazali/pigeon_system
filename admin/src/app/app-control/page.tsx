@@ -104,7 +104,7 @@ export default function AppControlPage() {
             {input('ios_min', 'iPhone oldest allowed', '1.0.0', true)}
           </div>
           {toggle('suggest_update', 'Suggest an update', 'Anyone older than the newest version. They can skip it.')}
-          {toggle('force_update', 'Force an update', 'Older than the oldest allowed cannot open the app.')}
+          {toggle('force_update', 'Force an update', 'Locks only apps older than "Oldest allowed".')}
           <UpdateReach settings={now} versions={saved.versions} />
           <label htmlFor="update_message">Update message</label>
           <textarea id="update_message" className="field" rows={2} maxLength={500} value={now.update_message ?? ''} onChange={(e) => set('update_message', e.target.value)} />

@@ -29,10 +29,14 @@ export default function UpdateReach({ settings: s, versions }: { settings: AppSe
     const count = (list: typeof mine) => list.reduce((n, v) => n + v.phones, 0);
     const cannot = count(asked.filter((v) => older(v.version, DRAWS_DIALOGS)));
     const sees = count(asked) - cannot;
+    const locked = s.force_update ? count(asked.filter((v) => older(v.version, min) && !older(v.version, DRAWS_DIALOGS))) : 0;
     const highest = mine.reduce<string | null>((top, v) => (top === null || older(top, v.version) ? v.version : top), null);
     const why = [];
     if (s.suggest_update && !latest) why.push('Write the newest version above first.');
     else if (s.suggest_update && older(latest, highest)) why.push(`You wrote ${latest} as the newest, but a phone already has ${highest}. Write a higher version once it can be downloaded.`);
+    if (locked) why.push(`${phones(locked)} cannot use the app until ${locked === 1 ? 'it updates' : 'they update'}, so ${min} must already be there to download.`);
+    else if (s.force_update && !min) why.push('Force does nothing yet: write the oldest allowed version above.');
+    else if (s.force_update && sees) why.push(`People can close it: Force only locks apps older than ${min}, the oldest allowed. To lock more, raise that number once the new app can be downloaded.`);
     if (cannot) why.push(`${phones(cannot)} ${cannot === 1 ? 'has' : 'have'} an app older than ${DRAWS_DIALOGS}, which cannot show dialogs. Send ${cannot === 1 ? 'it' : 'them'} a notification instead.`);
     return [{ name, sees, why: why.join(' ') }];
   });

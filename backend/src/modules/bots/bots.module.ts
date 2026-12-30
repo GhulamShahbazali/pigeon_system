@@ -29,5 +29,6 @@ import { BOT_CONFIG_REPOSITORY, BOT_ROSTER_REPOSITORY, BOT_STATE, CONTENT_PROVID
     { provide: BOT_ROSTER_REPOSITORY, useClass: PrismaBotRosterRepository },
     { provide: BOT_STATE, useClass: RedisBotState },
   ],
+  exports: [BotsAdminService],
 })
 export class BotsModule {}

@@ -1,7 +1,8 @@
 import { Body, Controller, Get, HttpCode, Post, Patch, Query } from '@nestjs/common';
 import { z } from 'zod';
-import { Roles } from '../../../shared/auth/decorators';
+import { AuthUser, CurrentUser, Roles } from '../../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../../shared/pipes/zod-validation.pipe';
+import { count } from '../../../shared/validation/query';
 import { BotsAdminService } from '../services/bots-admin.service';
 
 const ConfigSchema = z
@@ -25,11 +26,6 @@ const ConfigSchema = z
 const SourceSchema = z.object({ source: z.enum(['schedule', 'manual']) });
 const SelectionSchema = z.object({ ids: z.array(z.string().uuid()).max(500) });
 
-function num(v: string | undefined, def: number): number {
-  const n = Number(v);
-  return Number.isFinite(n) && n >= 0 ? Math.floor(n) : def;
-}
-
 @Roles('superadmin')
 @Controller('admin/bots')
 export class BotsAdminController {
@@ -46,14 +42,16 @@ export class BotsAdminController {
   }
 
   @Patch('config')
-  async updateConfig(@Body(new ZodValidationPipe(ConfigSchema)) b: any) {
-    return { data: await this.svc.updateConfig(b) };
+  async updateConfig(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(ConfigSchema)) b: any) {
+    return { data: await this.svc.updateConfig(u.id, b) };
   }
 
   @Get('roster')
-  async roster(@Query('offset') o?: string, @Query('limit') l?: string) {
-    const { data, total } = await this.svc.roster(num(o, 0), num(l, 50));
-    return { data, meta: { offset: num(o, 0), limit: num(l, 50), total } };
+  async roster(@Query('q') q?: string, @Query('offset') o?: string, @Query('limit') l?: string) {
+    const offset = count(o, 0, 1e6);
+    const limit = count(l, 50, 200) || 50;
+    const { data, total } = await this.svc.roster(q?.trim().slice(0, 100) || undefined, offset, limit);
+    return { data, meta: { offset, limit, total, counts: {} } };
   }
 
   @Get('active-source')
@@ -63,8 +61,8 @@ export class BotsAdminController {
 
   @Post('active-source')
   @HttpCode(204)
-  async setSource(@Body(new ZodValidationPipe(SourceSchema)) b: any) {
-    await this.svc.setActiveSource(b.source);
+  async setSource(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(SourceSchema)) b: any) {
+    await this.svc.setActiveSource(u.id, b.source);
   }
 
   @Get('manual-selection')
@@ -74,8 +72,8 @@ export class BotsAdminController {
 
   @Post('manual-selection')
   @HttpCode(204)
-  async setSelection(@Body(new ZodValidationPipe(SelectionSchema)) b: any) {
-    await this.svc.setManualSelection(b.ids);
+  async setSelection(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(SelectionSchema)) b: any) {
+    await this.svc.setManualSelection(u.id, b.ids);
   }
 
   @Get('content')

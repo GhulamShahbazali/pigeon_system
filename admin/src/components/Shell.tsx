@@ -10,20 +10,28 @@ interface NavItem {
   href: string;
   icon: IconName;
   label: string;
-  /** Kept in the bar at the bottom on a phone; the rest is behind "More". */
-  bar?: boolean;
+  /** Its name in the bar at the bottom on a phone; without one it is behind "More". */
+  bar?: string;
 }
 
 /** In groups, with a little room between them. */
 const GROUPS: NavItem[][] = [
+  [{ href: '/dashboard', icon: 'dashboard', label: 'Dashboard', bar: 'Home' }],
   [
-    { href: '/users', icon: 'users', label: 'Users', bar: true },
+    { href: '/users', icon: 'users', label: 'Users', bar: 'Users' },
     { href: '/posts', icon: 'posts', label: 'Posts' },
-    { href: '/tournaments', icon: 'tournaments', label: 'Tournaments', bar: true },
-    { href: '/safety', icon: 'safety', label: 'Safety', bar: true },
+    { href: '/tournaments', icon: 'tournaments', label: 'Tournaments', bar: 'Tournaments' },
+    { href: '/records', icon: 'records', label: 'Flight records' },
+    { href: '/safety', icon: 'safety', label: 'Safety' },
   ],
-  [{ href: '/bots', icon: 'bots', label: 'Bots', bar: true }],
-  [{ href: '/app-control', icon: 'app', label: 'App control' }],
+  [
+    { href: '/bots', icon: 'bots', label: 'Bots', bar: 'Bots' },
+    { href: '/notifications', icon: 'notifications', label: 'Notifications' },
+  ],
+  [
+    { href: '/app-control', icon: 'app', label: 'App control' },
+    { href: '/log', icon: 'log', label: 'Activity log' },
+  ],
 ];
 const NAV = GROUPS.flat();
 
@@ -85,7 +93,7 @@ export default function Shell({ children }: { children: React.ReactNode }) {
         {NAV.filter((n) => n.bar).map((n) => (
           <Link key={n.href} href={n.href} className={isOn(n) ? 'on' : ''}>
             <Icon name={n.icon} size={22} />
-            {n.label}
+            {n.bar}
           </Link>
         ))}
         <button type="button" className={NAV.some((n) => !n.bar && isOn(n)) ? 'on' : ''} aria-expanded={more} onClick={() => setMore(!more)}>

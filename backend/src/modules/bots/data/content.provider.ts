@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { BotPost, BotRecord, BotTournament, IContentProvider } from '../domain/content-provider.port';
-import { coverPhoto, medicinePhoto, PHOTO_COUNT, pigeonPhoto } from './pigeon-photos';
+import { allPhotos, coverPhoto, medicinePhoto, PHOTO_COUNT, pigeonPhoto, RACING_SHARE } from './pigeon-photos';
 
 const PIGEON_NAMES = [
   'Shaheen', 'Sheru', 'Chotu', 'Badal', 'Toofan', 'Raja', 'Noori', 'Heera', 'Billa', 'Kala',
@@ -179,6 +179,9 @@ export class ContentProvider implements IContentProvider {
       cities: Object.values(COUNTRIES).reduce((n, c) => n + c.cities.length, 0),
       countries: COUNTRY_CODES,
       pigeonCounts: PIGEON_COUNTS,
+      photos: allPhotos(),
+      racingShare: RACING_SHARE,
+      captionList: CAPTIONS,
     };
   }
 }

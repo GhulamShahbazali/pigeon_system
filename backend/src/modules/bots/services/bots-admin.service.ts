@@ -1,5 +1,7 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { Prisma } from '@prisma/client';
 import { PrismaService } from '../../../shared/prisma/prisma.service';
+import { PANEL_TZ, panelHour, startOfPanelDay } from '../../../shared/date/panel-time';
 import { isAwakeInWindow } from '../domain/awake';
 import {
   ActiveSource,
@@ -10,12 +12,8 @@ import {
 import { IContentProvider } from '../domain/content-provider.port';
 import { BOT_CONFIG_REPOSITORY, BOT_STATE, CONTENT_PROVIDER } from '../domain/tokens';
 
-/** Start of the current UTC day (for "today" analytics). */
-function startOfUtcDay(): Date {
-  const d = new Date();
-  d.setUTCHours(0, 0, 0, 0);
-  return d;
-}
+const METRICS = ['posts', 'likes', 'views', 'follows'] as const;
+type Metric = (typeof METRICS)[number];
 
 @Injectable()
 export class BotsAdminService {
@@ -29,53 +27,97 @@ export class BotsAdminService {
   getConfig() {
     return this.config.get();
   }
-  updateConfig(patch: Partial<BotConfig>) {
-    return this.config.update(patch);
+  async updateConfig(adminId: string, patch: Partial<BotConfig>) {
+    const next = await this.config.update(patch);
+    await this.log(adminId, JSON.stringify(patch));
+    return next;
   }
 
+  private log(adminId: string, note: string) {
+    return this.prisma.adminActionLog.create({
+      data: { adminId, action: 'settings', targetType: 'bots', targetId: 'bots', note },
+    });
+  }
+
+  /** What the bots did today, on Pakistan's clock. */
   async overview() {
-    const hour = new Date().getUTCHours();
-    const since = startOfUtcDay();
-    const [config, source, bots, botIdsRows] = await Promise.all([
+    const since = startOfPanelDay();
+    const bot = { isBot: true };
+    const today = { createdAt: { gte: since } };
+    const [config, source, manual, bots, hours, tournaments, records, liveRecordsNow] = await Promise.all([
       this.config.get(),
       this.state.getActiveSource(),
+      this.state.getManualSelection(),
       this.prisma.user.findMany({
         where: { isBot: true, deletedAt: null },
-        select: { activeStartHour: true, activeEndHour: true },
+        select: { id: true, activeStartHour: true, activeEndHour: true },
       }),
-      this.prisma.user.findMany({ where: { isBot: true }, select: { id: true } }),
+      this.hourly(since),
+      this.prisma.tournament.count({ where: { organizer: bot, ...today } }),
+      this.prisma.personalRecord.count({ where: { user: bot, ...today } }),
+      // Live now, whenever it began: what shows in "Live now".
+      this.prisma.personalRecord.count({ where: { user: bot, privacy: 'live', status: 'open', deletedAt: null } }),
     ]);
-    const botIds = botIdsRows.map((b) => b.id);
-    const awakeNow = bots.filter((b) => isAwakeInWindow(b.activeStartHour, b.activeEndHour, hour)).length;
-
-    const [posts, likes, views, follows, tournaments, records, liveRecordsNow] = await Promise.all([
-      this.prisma.post.count({ where: { authorId: { in: botIds }, createdAt: { gte: since } } }),
-      this.prisma.postLike.count({ where: { userId: { in: botIds }, createdAt: { gte: since } } }),
-      this.prisma.postView.count({ where: { userId: { in: botIds }, createdAt: { gte: since } } }),
-      this.prisma.follow.count({ where: { followerId: { in: botIds }, createdAt: { gte: since } } }),
-      this.prisma.tournament.count({ where: { organizerId: { in: botIds }, createdAt: { gte: since } } }),
-      this.prisma.personalRecord.count({ where: { userId: { in: botIds }, createdAt: { gte: since } } }),
-      // Currently-live bot records (not just today's) — what shows in "Live now".
-      this.prisma.personalRecord.count({
-        where: { userId: { in: botIds }, privacy: 'live', status: 'open', deletedAt: null },
-      }),
-    ]);
-
+    const utcHour = new Date().getUTCHours();
+    const picked = new Set(manual);
+    const awake = bots.filter((b) =>
+      source === 'manual' ? picked.has(b.id) : isAwakeInWindow(b.activeStartHour, b.activeEndHour, utcHour),
+    ).length;
+    const now = panelHour();
+    const sum = (m: Metric) => hours[m].reduce((x, y) => x + y, 0);
     return {
       enabled: config.enabled,
       active_source: source,
-      total_bots: botIds.length,
-      awake_now: awakeNow,
-      today: { posts, likes, views, follows, tournaments, records },
+      total_bots: bots.length,
+      awake_now: awake,
+      now_hour: now,
+      hours,
+      hours_so_far: now + 1,
+      worked_hours: Array.from({ length: now + 1 }, (_, h) => METRICS.some((m) => hours[m][h] > 0)).filter(Boolean).length,
+      today: { posts: sum('posts'), likes: sum('likes'), views: sum('views'), follows: sum('follows'), tournaments, records },
+      per_day: { tournaments: config.tournamentsPerDay, records: config.recordsPerDay },
       live_records_now: liveRecordsNow,
     };
   }
 
-  async roster(offset: number, limit: number) {
+  /** How many of each the bots made in every hour since [since]. */
+  private async hourly(since: Date): Promise<Record<Metric, number[]>> {
+    const by = (table: string, person: string) =>
+      this.prisma.$queryRaw<{ h: number; n: number }[]>(Prisma.sql`
+        SELECT extract(hour FROM (x.created_at AT TIME ZONE 'UTC') AT TIME ZONE ${PANEL_TZ})::int AS h, count(*)::int AS n
+        FROM ${Prisma.raw(table)} x JOIN users u ON u.id = x.${Prisma.raw(person)}
+        WHERE u.is_bot AND x.created_at >= ${since}
+        GROUP BY 1`);
+    const rows = await Promise.all([
+      by('posts', 'author_id'),
+      by('post_likes', 'user_id'),
+      by('post_views', 'user_id'),
+      by('follows', 'follower_id'),
+    ]);
+    const day = (r: { h: number; n: number }[]) => {
+      const out = Array<number>(24).fill(0);
+      for (const { h, n } of r) out[h] = n;
+      return out;
+    };
+    return { posts: day(rows[0]), likes: day(rows[1]), views: day(rows[2]), follows: day(rows[3]) };
+  }
+
+  async roster(q: string | undefined, offset: number, limit: number) {
     const hour = new Date().getUTCHours();
+    const where: Prisma.UserWhereInput = {
+      isBot: true,
+      deletedAt: null,
+      ...(q && {
+        OR: [
+          { displayName: { contains: q, mode: 'insensitive' } },
+          { username: { contains: q.toLowerCase() } },
+          { city: { contains: q, mode: 'insensitive' } },
+        ],
+      }),
+    };
     const [rows, total] = await Promise.all([
       this.prisma.user.findMany({
-        where: { isBot: true, deletedAt: null },
+        where,
         orderBy: { createdAt: 'asc' },
         skip: offset,
         take: limit,
@@ -85,7 +127,7 @@ export class BotsAdminService {
           followerCount: true,
         },
       }),
-      this.prisma.user.count({ where: { isBot: true, deletedAt: null } }),
+      this.prisma.user.count({ where }),
     ]);
     const data = rows.map((b) => ({
       id: b.id,
@@ -105,14 +147,16 @@ export class BotsAdminService {
   getActiveSource() {
     return this.state.getActiveSource();
   }
-  setActiveSource(source: ActiveSource) {
-    return this.state.setActiveSource(source);
+  async setActiveSource(adminId: string, source: ActiveSource) {
+    await this.state.setActiveSource(source);
+    await this.log(adminId, source === 'manual' ? 'awake: the picked ones' : 'awake: by their hours');
   }
   getManualSelection() {
     return this.state.getManualSelection();
   }
-  setManualSelection(ids: string[]) {
-    return this.state.setManualSelection(ids);
+  async setManualSelection(adminId: string, ids: string[]) {
+    await this.state.setManualSelection(ids);
+    await this.log(adminId, `picked ${ids.length} bots`);
   }
 
   contentPools() {

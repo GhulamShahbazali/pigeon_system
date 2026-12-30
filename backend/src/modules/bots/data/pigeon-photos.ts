@@ -74,3 +74,9 @@ function pick(desi: Photo[]): Photo {
 export const pigeonPhoto = (): string => pick(DESI)(800, 600);
 export const coverPhoto = (): string => pick(DESI_WIDE)(1200, 600);
 export const medicinePhoto = (): string => MEDICINE[Math.floor(Math.random() * MEDICINE.length)](800, 600);
+
+/** Every photo, small, for the panel. */
+export const allPhotos = () => {
+  const small = (list: Photo[]) => list.map((photo) => photo(320, 240));
+  return { desi: small(DESI), racing: small(RACING), medicine: small(MEDICINE) };
+};

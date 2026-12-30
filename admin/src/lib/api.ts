@@ -87,9 +87,9 @@ export async function apiFetch<T = any>(path: string, init: RequestInit = {}): P
 }
 
 /** One page of a list, with how many there are in each filter. */
-export interface Page<T, F extends string> {
+export interface Page<T, F extends string, X = unknown> {
   data: T[];
-  meta: { offset: number; limit: number; total: number; counts: Record<F, number> };
+  meta: { offset: number; limit: number; total: number; counts: Record<F, number> } & X;
 }
 
 export const api = {
@@ -99,7 +99,7 @@ export const api = {
     apiFetch<T>(p, { method: 'POST', body: b ? JSON.stringify(b) : undefined }),
   del: <T>(p: string, b?: unknown) =>
     apiFetch<T>(p, { method: 'DELETE', body: b ? JSON.stringify(b) : undefined }),
-  page: <T, F extends string>(p: string): Promise<Page<T, F>> => send(p),
+  page: <T, F extends string, X = unknown>(p: string): Promise<Page<T, F, X>> => send(p),
 };
 
 /** Staff login — username + password → stores the returned session token. */

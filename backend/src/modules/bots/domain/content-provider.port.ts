@@ -39,5 +39,8 @@ export interface IContentProvider {
     cities: number;
     countries: string[];
     pigeonCounts: number[];
+    photos: { desi: string[]; racing: string[]; medicine: string[] };
+    racingShare: number;
+    captionList: string[];
   };
 }

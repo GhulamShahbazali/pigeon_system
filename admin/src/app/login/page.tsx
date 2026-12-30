@@ -18,7 +18,7 @@ export default function Login() {
     setError(null);
     try {
       await login(username.trim(), password);
-      router.replace('/users');
+      router.replace('/dashboard');
     } catch (err: any) {
       setError(err?.message ?? 'Login failed');
     } finally {

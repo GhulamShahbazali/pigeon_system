@@ -63,7 +63,7 @@ export class PushSendProcessor {
     const tokens = devices.map((d) => d.fcmToken!).filter(Boolean);
     if (tokens.length === 0) return;
 
-    const own = n.type === 'admin_message' ? (n.data as { title?: string; body?: string } | null) : null;
+    const own = n.type === 'admin_message' ? (n.data as { title?: string; body?: string; link_url?: string } | null) : null;
     const title = own?.title ?? TITLES[n.type] ?? 'PigeonFly';
     const body = own?.body ?? (await this.buildBody(n));
 
@@ -72,6 +72,7 @@ export class PushSendProcessor {
       type: n.type,
       entity_type: n.entityType,
       entity_id: n.entityId,
+      ...(own?.link_url && { link_url: own.link_url }),
     });
   }
 

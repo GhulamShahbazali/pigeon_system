@@ -12,5 +12,6 @@ import { SuspensionSweeper } from './suspension-sweeper';
   imports: [TournamentsModule],
   controllers: [ModerationController, AdminPeopleController, SafetyAdminController],
   providers: [SafetyAdminService, AdminUsersService, AdminPostsService, SuspensionSweeper],
+  exports: [SafetyAdminService],
 })
 export class ModerationModule {}

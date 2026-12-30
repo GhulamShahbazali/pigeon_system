@@ -119,6 +119,17 @@ export function Chips<T extends string>({ items, value, onChange }: { items: Chi
   );
 }
 
+/** Underlined tabs, for the parts of one page. */
+export function Tabs<T extends string>({ items, value, onChange }: { items: { value: T; label: string }[]; value: T; onChange: (v: T) => void }) {
+  return (
+    <div className="tabs2">
+      {items.map((i) => (
+        <button key={i.value} type="button" aria-pressed={i.value === value} className={i.value === value ? 'on' : ''} onClick={() => onChange(i.value)}>{i.label}</button>
+      ))}
+    </div>
+  );
+}
+
 /** Searches while typing, a moment after the last key. */
 export function SearchBox({ placeholder, onSearch }: { placeholder: string; onSearch: (q: string) => void }) {
   const [text, setText] = useState('');

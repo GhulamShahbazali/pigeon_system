@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { AuthUser, CurrentUser, Roles } from '../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { mediaUrl } from '../../shared/validation/media-url';
+import { count, oneOf } from '../../shared/validation/query';
 import { ActivityKind, AdminUsersService, UserFilter } from './admin-users.service';
 import { AdminPostsService, PostAction, PostFilter, POST_ACTIONS } from './admin-posts.service';
 
@@ -47,13 +48,6 @@ const EditSchema = z
   .partial();
 const NoteSchema = z.object({ text: z.string().trim().min(1).max(1000) });
 const RemoveSchema = z.object({ username: z.string() });
-
-const oneOf = <T extends string>(v: string | undefined, all: readonly T[], def: T): T =>
-  all.includes(v as T) ? (v as T) : def;
-const count = (v: string | undefined, def: number, max: number) => {
-  const n = Number(v);
-  return v !== undefined && Number.isInteger(n) && n >= 0 ? Math.min(n, max) : def;
-};
 
 @Roles('superadmin')
 @Controller('admin')

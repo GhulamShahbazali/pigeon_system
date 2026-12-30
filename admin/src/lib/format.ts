@@ -32,3 +32,22 @@ export function fmtAgo(iso: string | null | undefined): string {
 }
 
 export const fmtCount = (n: number) => n.toLocaleString('en-US');
+
+/** "9h 05m" */
+export const fmtFlew = (seconds: number) =>
+  `${Math.floor(seconds / 3600)}h ${String(Math.floor((seconds % 3600) / 60)).padStart(2, '0')}m`;
+
+/** A calendar date like 2026-12-30, without moving it between time zones. */
+export const fmtCalendar = (ymd: string, year = false) =>
+  new Date(`${ymd}T00:00:00Z`).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', timeZone: 'UTC', ...(year ? { year: 'numeric' } : {}) });
+
+/** The time on the clock of [timeZone]. */
+export const fmtTimeIn = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', timeZone });
+
+/** The same as "14:05", for a time field. */
+export const clockIn = (iso: string, timeZone: string) =>
+  new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone });
+
+/** "06:00" → "6:00 AM" */
+export const fmtClock = (hhmm: string) => fmtTimeIn(`2000-01-01T${hhmm.slice(0, 5)}:00Z`, 'UTC');

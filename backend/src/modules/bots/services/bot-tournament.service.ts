@@ -121,6 +121,16 @@ export class BotTournamentService {
       _count: { _all: true },
     });
     const landed = new Map(counts.map((c) => [`${c.participantId}|${c.dayId}`, c._count._all]));
+    // A landing the SuperAdmin deleted stays deleted.
+    const deleted = await this.prisma.flightChange.groupBy({
+      by: ['participantId', 'dayId'],
+      where: { tournamentId: { in: started.map((t) => t.id) }, action: 'delete', undoneAt: null },
+      _count: { _all: true },
+    });
+    for (const d of deleted) {
+      const key = `${d.participantId}|${d.dayId}`;
+      landed.set(key, (landed.get(key) ?? 0) + d._count._all);
+    }
 
     const work: { t: OpenTournament; day: { id: string; releaseAt: Date }; participantId: string; due: Date[] }[] = [];
     for (const t of started) {

@@ -53,7 +53,7 @@
 **Files:** create `lib/core/app_status/{app_dialog,app_status_service,app_status_gate}.dart`; modify `main.dart`, `api_client.dart`, `socket_service.dart`, `app_env.dart`, `app_strings.dart`, `pubspec.yaml` (1.1.0+2). Tests: `app_status_test.dart`.
 - [x] Widget tests: warning needs "I understand"; suspended has no close; "Later" hides an optional update for this launch; failed request shows nothing; `AppEnv.appVersion` equals pubspec.
 
-## Phase 2: tournaments
+## Phase 2: tournaments (done 2026-12-30)
 `flight_changes` table (who, old time, new time), full admin edit of any tournament including schedule before results exist, admin add/edit/delete of lofts and pigeons on any day, late and changed entries.
 
 ## Phase 3: safety

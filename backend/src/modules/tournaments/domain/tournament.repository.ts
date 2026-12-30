@@ -13,6 +13,12 @@ export interface CreateTournamentInput {
   organizerContact?: string;
 }
 
+/** Who writes: the organizer, or the SuperAdmin in the panel (any day that has begun). */
+export interface FlightActor {
+  id: string;
+  admin: boolean;
+}
+
 export interface UpdateTournamentInput {
   title?: string;
   rules?: string;
@@ -52,7 +58,7 @@ export interface RecordFlightInput {
   dayId: string;
   pigeonName: string;
   landingTime: Date;
-  bypassDateCheck?: boolean;
+  by: FlightActor;
 }
 
 /** Several landings of one participant on one day. */
@@ -69,6 +75,7 @@ export interface UpdateFlightInput {
   flightId: string;
   pigeonName?: string;
   landingTime?: Date;
+  by: FlightActor;
 }
 
 export interface TournamentSummary {
@@ -98,12 +105,16 @@ export interface ITournamentRepository {
   /** False when the tournament has no such participant. */
   updateParticipant(tournamentId: string, participantId: string, input: UpdateParticipantInput): Promise<boolean>;
   removeParticipant(tournamentId: string, participantId: string): Promise<boolean>;
+  /** Moves the release of every day and counts all flight times again. Throws when a landing would be before it. */
+  changeFlyTime(id: string, flyTime: string): Promise<void>;
+  /** Adds days at the end, or takes empty ones off. Throws when a day to remove has landings. */
+  changeNumDays(id: string, numDays: number): Promise<void>;
   /** Atomic: cap-check + insert flight + recompute day/overall stats + positions. Throws PigeonCapExceededError. */
   recordFlight(input: RecordFlightInput): Promise<any>;
   /** Same, in one go and for any day that has begun (bots catching up). */
   recordFlights(input: RecordFlightsInput): Promise<void>;
   updateFlight(input: UpdateFlightInput): Promise<any>;
-  deleteFlight(tournamentId: string, participantId: string, flightId: string): Promise<void>;
+  deleteFlight(tournamentId: string, participantId: string, flightId: string, by: FlightActor): Promise<void>;
   standings(tournamentId: string): Promise<any[]>;
   participantDays(tournamentId: string, participantId: string): Promise<any>;
   toggleFollow(tournamentId: string, userId: string, follow: boolean): Promise<void>;

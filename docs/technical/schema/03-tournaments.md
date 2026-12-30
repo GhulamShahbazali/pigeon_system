@@ -32,6 +32,7 @@
 | `follower_count` | integer | Yes | denormalized, default 0 |
 | `overall_avg_seconds` | integer | No | denormalized leader/overall average (see recompute) |
 | `link_slug` | string | Yes | unique — the shareable deep link `pigeonfly.app/t/{link_slug}` (T14e) |
+| `featured_at` | timestamp | No | set by the SuperAdmin: first in every list |
 | `created_at` | timestamp | Yes | |
 | `updated_at` | timestamp | Yes | |
 | `deleted_at` | timestamp | No | soft delete (keep — participants/flights reference it) |
@@ -138,6 +139,26 @@ The core record — **one row per returned pigeon, per participant, per day.** A
 - **Higher `overall_avg_seconds` = better** (longest average flight wins). "Not returned" never appears here.
 
 **Cascade:** on tournament/participant/day delete → cascade. Deleting a flight (owner correction) → row removed, averages recomputed.
+
+---
+
+## Table: `flight_changes`
+
+Every landing changed or deleted after it was written, by anyone, and what it was before. Written in the same transaction as the change. Landings the SuperAdmin adds are here too; the organizer's own first entry is the flight row itself (`created_at` = when it was written).
+
+| Column | Type | Required | Notes |
+|--------|------|----------|-------|
+| `id` | UUID | Yes | PK |
+| `tournament_id`, `participant_id`, `day_id`, `flight_id` | UUID | Yes | no FK: the row outlives a deleted flight |
+| `action` | enum | Yes | `add` \| `edit` \| `delete` |
+| `pigeon_name` | string | Yes | after the change |
+| `old_name`, `old_landing`, `new_landing` | | No | before / after |
+| `changed_by` | UUID | No | who |
+| `by_admin` | boolean | Yes | the SuperAdmin did it |
+| `undone_at` | timestamp | No | the SuperAdmin put it back |
+| `created_at` | timestamp | Yes | |
+
+**Indexes:** `(tournament_id, created_at)`.
 
 ---
 

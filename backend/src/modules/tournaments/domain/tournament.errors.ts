@@ -36,3 +36,11 @@ export class PastDayCannotAddError extends DomainError {
   }
 }
 
+/** The SuperAdmin ended it. */
+export class TournamentEndedError extends DomainError {
+  readonly code = 'tournament_ended';
+  readonly httpStatus = 409;
+  constructor() {
+    super('This tournament has ended');
+  }
+}

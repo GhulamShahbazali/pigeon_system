@@ -221,12 +221,12 @@ export class RecordFlightUseCase {
     private readonly cache: CacheService,
     private readonly queue: QueueService,
   ) {}
-  async execute(actorId: string, input: RecordFlightInput): Promise<Result<any>> {
+  async execute(actorId: string, input: Omit<RecordFlightInput, 'by'>): Promise<Result<any>> {
     const t = await this.repo.findSummary(input.tournamentId);
     if (!t) return Err(new NotFoundError('tournament'));
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can record flights'));
     try {
-      const flight = await this.repo.recordFlight(input);
+      const flight = await this.repo.recordFlight({ ...input, by: { id: actorId, admin: false } });
       // Fresh standings recomputed in the write txn → refresh cache + push to watchers.
       const standings = await this.repo.standings(input.tournamentId);
       await this.cache.set(standingsKey(input.tournamentId), standings, 20);
@@ -291,12 +291,12 @@ export class UpdateFlightUseCase {
     private readonly emit: EmitService,
     private readonly cache: CacheService,
   ) {}
-  async execute(actorId: string, input: UpdateFlightInput): Promise<Result<any>> {
+  async execute(actorId: string, input: Omit<UpdateFlightInput, 'by'>): Promise<Result<any>> {
     const t = await this.repo.findSummary(input.tournamentId);
     if (!t) return Err(new NotFoundError('tournament'));
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can edit flights'));
     try {
-      const flight = await this.repo.updateFlight(input);
+      const flight = await this.repo.updateFlight({ ...input, by: { id: actorId, admin: false } });
       const standings = await this.repo.standings(input.tournamentId);
       await this.cache.set(standingsKey(input.tournamentId), standings, 20);
       this.emit.toRoom(`tournament:${input.tournamentId}`, 'tournament.update', {
@@ -323,7 +323,7 @@ export class DeleteFlightUseCase {
     if (!t) return Err(new NotFoundError('tournament'));
     if (t.organizerId !== actorId) return Err(new ForbiddenError('Only the organizer can delete flights'));
     try {
-      await this.repo.deleteFlight(tournamentId, participantId, flightId);
+      await this.repo.deleteFlight(tournamentId, participantId, flightId, { id: actorId, admin: false });
       const standings = await this.repo.standings(tournamentId);
       await this.cache.set(standingsKey(tournamentId), standings, 20);
       this.emit.toRoom(`tournament:${tournamentId}`, 'tournament.update', {

@@ -1,139 +1,70 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import Link from 'next/link';
-import { useApi } from '@/lib/bots';
-import { Tournaments, type TournamentCard, type TournamentTab } from '@/lib/tournaments';
+import { Chips, Cover, Pager, SearchBox } from '@/components/ui';
+import { fmtCalendar } from '@/lib/format';
+import { PHASE, Tournaments, type TournamentFilter, type TournamentRow } from '@/lib/tournaments';
+import { useAdminPage } from '@/lib/useAdminPage';
 
-const TABS: { key: TournamentTab; label: string }[] = [
-  { key: 'all', label: 'All' },
-  { key: 'ongoing', label: 'Ongoing' },
-  { key: 'upcoming', label: 'Upcoming' },
-  { key: 'past', label: 'Past' },
+const LIMIT = 30;
+const FILTERS: { value: TournamentFilter; label: string }[] = [
+  { value: 'all', label: 'All' },
+  { value: 'people', label: 'People' },
+  { value: 'bots', label: 'Bots' },
+  { value: 'running', label: 'Running' },
+  { value: 'coming', label: 'Coming' },
+  { value: 'finished', label: 'Finished' },
+  { value: 'deleted', label: 'Deleted' },
 ];
 
-function fmtDate(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime())
-    ? '—'
-    : d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
-}
-
-function StatusPill({ t }: { t: TournamentCard }) {
-  if (t.is_live) return <span className="pill amber">● Live</span>;
-  if (t.status === 'completed') return <span className="pill off">Completed</span>;
-  return <span className="pill brand">Active</span>;
+function when(t: TournamentRow): string {
+  const lofts = `${t.lofts} ${t.lofts === 1 ? 'loft' : 'lofts'}, ${t.pigeon_count} pigeons each`;
+  if (t.phase === 'upcoming') return `${lofts}. Starts ${fmtCalendar(t.start_date)}`;
+  if (t.phase === 'completed') return `${lofts}. ${t.num_days} days`;
+  return `${lofts}. Day ${t.days_flown} of ${t.num_days}`;
 }
 
 export default function TournamentsPage() {
-  const [tab, setTab] = useState<TournamentTab>('all');
-  const { data, error, loading, reload } = useApi<TournamentCard[]>(() => Tournaments.list(tab, 50), [tab]);
-  const [busy, setBusy] = useState<string | null>(null);
-  const rows = data ?? [];
-
-  async function remove(t: TournamentCard) {
-    if (!window.confirm(`Delete “${t.title}”? This removes it from the app (soft-delete).`)) return;
-    setBusy(t.id);
-    try {
-      await Tournaments.remove(t.id);
-      await reload();
-    } finally {
-      setBusy(null);
-    }
-  }
+  const [filter, setFilter] = useState<TournamentFilter>('all');
+  const [q, setQ] = useState('');
+  const [offset, setOffset] = useState(0);
+  useEffect(() => setOffset(0), [filter, q]);
+  const { data: page, error } = useAdminPage(() => Tournaments.list({ filter, q, offset, limit: LIMIT }), [filter, q, offset]);
 
   return (
     <>
       <div className="pagehead">
         <div>
           <h1>Tournaments</h1>
-          <p>Every tournament on the platform — live status, organizer and engagement.</p>
+          <p>Open any of them to correct results, change the dates or take it down.</p>
         </div>
-        <Link href="/tournaments/new" className="btn">+ New tournament</Link>
+        <div className="acts">
+          <SearchBox placeholder="Search name or organizer" onSearch={setQ} />
+          <Link href="/tournaments/new" className="btn sm">New tournament</Link>
+        </div>
       </div>
-
-      <div className="tabs">
-        {TABS.map((t) => (
-          <button key={t.key} className={`tab ${tab === t.key ? 'on' : ''}`} onClick={() => setTab(t.key)}>
-            {t.label}
-          </button>
-        ))}
-      </div>
-
-      {error && <div className="err">⚠ {error} — if this is 401/403, sign out and log in again.</div>}
-
-      {loading ? (
-        <p className="muted">Loading…</p>
-      ) : (
-        <div className="card" style={{ padding: 0, overflow: 'hidden' }}>
-          <table className="tbl">
-            <thead>
-              <tr>
-                <th>Tournament</th>
-                <th>Organizer</th>
-                <th>Status</th>
-                <th className="num">Days</th>
-                <th className="num">Pigeons</th>
-                <th className="num">Followers</th>
-                <th className="num">Likes</th>
-                <th className="num">Views</th>
-                <th>Created</th>
-                <th style={{ textAlign: 'right' }}>Action</th>
-              </tr>
-            </thead>
-            <tbody>
-              {rows.map((t) => (
-                <tr key={t.id}>
-                  <td>
-                    <div className="who">
-                      {t.cover_url ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img className="ava" src={t.cover_url} alt="" style={{ borderRadius: 9 }} />
-                      ) : (
-                        <div className="ava" style={{ borderRadius: 9 }} />
-                      )}
-                      <div>
-                        <Link href={`/tournaments/${t.id}`} style={{ fontWeight: 700, color: 'var(--brand-ink)' }}>
-                          {t.title}
-                        </Link>
-                        <span>{t.schedule_type === 'alternate_days' ? 'Alternate days' : 'Every day'}</span>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="muted">{t.organizer ? `@${t.organizer.username}` : '—'}</td>
-                  <td><StatusPill t={t} /></td>
-                  <td className="num">{t.num_days}</td>
-                  <td className="num">{t.pigeon_count}</td>
-                  <td className="num">{t.follower_count}</td>
-                  <td className="num">{t.like_count}</td>
-                  <td className="num">{t.view_count}</td>
-                  <td className="muted num">{fmtDate(t.created_at)}</td>
-                  <td style={{ textAlign: 'right' }}>
-                    <button
-                      className="btn ghost sm"
-                      disabled={busy === t.id}
-                      style={{ color: 'var(--danger)', borderColor: '#f6cbc7' }}
-                      onClick={() => remove(t)}
-                    >
-                      {busy === t.id ? '…' : 'Delete'}
-                    </button>
-                  </td>
-                </tr>
-              ))}
-              {rows.length === 0 && (
-                <tr>
-                  <td colSpan={10} className="muted" style={{ textAlign: 'center', padding: 28 }}>
-                    No tournaments in “{tab}”.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
+      <Chips items={FILTERS.map((f) => ({ ...f, count: page?.meta.counts[f.value] }))} value={filter} onChange={setFilter} />
+      {error && <div className="err" style={{ marginTop: 14 }}>{error}</div>}
+      {!page && !error && <p className="muted" style={{ marginTop: 18 }}>Loading…</p>}
+      {page && (
+        <div className="panel" style={{ marginTop: 16 }}>
+          {page.data.map((t) => (
+            <Link key={t.id} href={`/tournaments/${t.id}`} className="tourrow">
+              <Cover url={t.cover_url} />
+              <div className="who2">
+                <b>{t.title}</b>
+                <span>{when(t)}</span>
+              </div>
+              <span className="muted mid">{t.organizer.display_name}{t.organizer.is_bot ? ', bot' : ''}</span>
+              <span className="mid">{t.is_featured && <span className="tag blue">Featured</span>}</span>
+              <span className={`tag ${t.is_deleted ? 'bad' : PHASE[t.phase].tone}`}>{t.is_deleted ? 'Deleted' : PHASE[t.phase].label}</span>
+            </Link>
+          ))}
+          {page.data.length === 0 && <p className="empty">{q ? `No tournament matches "${q}".` : 'No tournaments here.'}</p>}
         </div>
       )}
-      {rows.length === 50 && (
-        <p className="muted" style={{ marginTop: 12 }}>Showing the most recent 50.</p>
-      )}
+      {page && <Pager offset={offset} limit={LIMIT} total={page.meta.total} onMove={setOffset} />}
     </>
   );
 }

@@ -111,3 +111,13 @@ export async function login(username: string, password: string): Promise<void> {
   if (!r?.session_token) throw new ApiError(500, 'error', 'No token returned');
   setToken(r.session_token);
 }
+
+/** Uploads a photo and returns where it is. */
+export async function uploadPhoto(file: File): Promise<string> {
+  const form = new FormData();
+  form.append('file', file);
+  const res = await fetch(`${BASE}/media`, { method: 'POST', headers: { Authorization: `Bearer ${getToken()}` }, body: form }).catch(() => null);
+  const body = await res?.json().catch(() => null);
+  if (!res?.ok) throw new ApiError(res?.status ?? 0, 'upload', body?.error?.message ?? 'The photo was not uploaded. Try again.');
+  return body.data.url;
+}

@@ -1,4 +1,6 @@
 import { Module } from '@nestjs/common';
+import { AdminTournamentsController } from './admin/admin-tournaments.controller';
+import { AdminTournamentsService } from './admin/admin-tournaments.service';
 import { TournamentsController } from './presentation/tournaments.controller';
 import {
   CreateTournamentUseCase,
@@ -16,7 +18,7 @@ import { PrismaTournamentRepository } from './data/prisma-tournament.repository'
 import { TOURNAMENT_REPOSITORY } from './domain/tournament.repository';
 
 @Module({
-  controllers: [TournamentsController],
+  controllers: [TournamentsController, AdminTournamentsController],
   providers: [
     CreateTournamentUseCase,
     UpdateTournamentUseCase,
@@ -28,9 +30,11 @@ import { TOURNAMENT_REPOSITORY } from './domain/tournament.repository';
     DeleteFlightUseCase,
     TournamentSocialUseCase,
     TournamentQueries,
+    AdminTournamentsService,
     { provide: TOURNAMENT_REPOSITORY, useClass: PrismaTournamentRepository },
   ],
   exports: [
+    AdminTournamentsService,
     TOURNAMENT_REPOSITORY,
     CreateTournamentUseCase,
     AddParticipantUseCase,

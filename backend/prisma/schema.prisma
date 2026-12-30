@@ -28,6 +28,8 @@ model User {
   suspendedUntil    DateTime?                    @map("suspended_until")
   // Their posts, tournaments and records are left out of everyone else's lists.
   contentHidden     Boolean                      @default(false) @map("content_hidden")
+  // How often the SuperAdmin found they broke the rules; picks the next step.
+  strikes           Int                          @default(0)
   lastActiveAt      DateTime?                    @map("last_active_at")
   createdAt         DateTime                     @default(now()) @map("created_at")
   updatedAt         DateTime                     @updatedAt @map("updated_at")
@@ -130,6 +132,8 @@ model Tournament {
   followerCount     Int                     @default(0) @map("follower_count")
   overallAvgSeconds Int?                    @map("overall_avg_seconds")
   linkSlug          String                  @unique @map("link_slug")
+  // Shown first in every list while set.
+  featuredAt        DateTime?               @map("featured_at")
   createdAt         DateTime                @default(now()) @map("created_at")
   updatedAt         DateTime                @updatedAt @map("updated_at")
   deletedAt         DateTime?               @map("deleted_at")
@@ -688,6 +692,8 @@ enum ReportReason {
   abuse
   inappropriate
   other
+  betting
+  cheating
 }
 
 enum ReportStatus {
@@ -714,10 +720,170 @@ enum AdminActionType {
   unpin
   show
   settings
+  add
+  restore
+  feature
+  unfeature
+  end
+  reopen
+  settle
+  broadcast
 }
 
 enum NoticeKind {
   warning
   message
   update
+}
+
+enum FlightChangeAction {
+  add
+  edit
+  delete
+}
+
+/// Every landing changed or deleted after it was written, by whom, and what it was before.
+/// Landings the SuperAdmin adds are here too; the organizer's own first entry is the flight row itself.
+model FlightChange {
+  id            String             @id @default(uuid())
+  tournamentId  String             @map("tournament_id")
+  participantId String             @map("participant_id")
+  dayId         String             @map("day_id")
+  flightId      String             @map("flight_id")
+  action        FlightChangeAction
+  pigeonName    String             @map("pigeon_name")
+  oldName       String?            @map("old_name")
+  oldLanding    DateTime?          @map("old_landing")
+  newLanding    DateTime?          @map("new_landing")
+  changedBy     String?            @map("changed_by")
+  byAdmin       Boolean            @default(false) @map("by_admin")
+  undoneAt      DateTime?          @map("undone_at")
+  createdAt     DateTime           @default(now()) @map("created_at")
+
+  @@index([tournamentId, createdAt])
+  @@map("flight_changes")
+}
+
+enum SafetyKind {
+  betting
+  abuse
+  illegal
+  word
+  result
+  devices
+  flood
+}
+
+enum SafetyStep {
+  nothing
+  warn
+  suspend_1
+  suspend_7
+  suspend_30
+  block
+}
+
+/// One row (id = 1): what is caught by itself, and what happens each time.
+model SafetyConfig {
+  id             Int        @id @default(1)
+  catchBetting   Boolean    @default(true) @map("catch_betting")
+  catchAbuse     Boolean    @default(true) @map("catch_abuse")
+  catchIllegal   Boolean    @default(true) @map("catch_illegal")
+  catchResults   Boolean    @default(true) @map("catch_results")
+  catchDevices   Boolean    @default(true) @map("catch_devices")
+  catchFlood     Boolean    @default(true) @map("catch_flood")
+  words          String[]   @default(["satta", "jua", "betting"])
+  firstStep      SafetyStep @default(warn) @map("first_step")
+  secondStep     SafetyStep @default(suspend_7) @map("second_step")
+  thirdStep      SafetyStep @default(block) @map("third_step")
+  askBeforeBlock Boolean    @default(true) @map("ask_before_block")
+  updatedAt      DateTime   @updatedAt @map("updated_at")
+
+  @@map("safety_config")
+}
+
+/// Something the rules caught by themselves. Never holds the text of a private message.
+model SafetyFlag {
+  id         String           @id @default(uuid())
+  kind       SafetyKind
+  targetType ReportTargetType @map("target_type")
+  targetId   String           @map("target_id")
+  userId     String           @map("user_id")
+  text       String?
+  data       Json?
+  count      Int              @default(1)
+  status     ReportStatus     @default(open)
+  createdAt  DateTime         @default(now()) @map("created_at")
+  updatedAt  DateTime         @updatedAt @map("updated_at")
+  settledAt  DateTime?        @map("settled_at")
+
+  @@index([status, createdAt])
+  @@index([targetType, targetId])
+  @@index([userId])
+  @@map("safety_flags")
+}
+
+enum BroadcastKind {
+  notification
+  message
+  update
+}
+
+/// A notification or dialog for many people, now or at a chosen time.
+model Broadcast {
+  id          String        @id @default(uuid())
+  adminId     String?       @map("admin_id")
+  kind        BroadcastKind
+  title       String?
+  body        String?
+  strict      Boolean       @default(false)
+  // { who: everyone | country | platform | inactive, value? }
+  audience    Json
+  entityType  String?       @map("entity_type")
+  entityId    String?       @map("entity_id")
+  linkUrl     String?       @map("link_url")
+  sendAt      DateTime      @map("send_at")
+  startedAt   DateTime?     @map("started_at")
+  sentAt      DateTime?     @map("sent_at")
+  cancelledAt DateTime?     @map("cancelled_at")
+  recipients  Int           @default(0)
+  createdAt   DateTime      @default(now()) @map("created_at")
+
+  @@index([sendAt])
+  @@map("broadcasts")
+}
+
+/// One row (id = 1): where ads show and how often.
+model AdsConfig {
+  id               Int      @id @default(1)
+  enabled          Boolean  @default(false)
+  betweenPosts     Boolean  @default(true) @map("between_posts")
+  postsGap         Int      @default(8) @map("posts_gap")
+  tournamentList   Boolean  @default(true) @map("tournament_list")
+  tournamentPage   Boolean  @default(true) @map("tournament_page")
+  fullScreen       Boolean  @default(false) @map("full_screen")
+  fullScreenPerDay Int      @default(2) @map("full_screen_per_day")
+  appOpen          Boolean  @default(false) @map("app_open")
+  updatedAt        DateTime @updatedAt @map("updated_at")
+
+  @@map("ads_config")
+}
+
+model Ad {
+  id         String    @id @default(uuid())
+  title      String
+  body       String?
+  imageUrl   String?   @map("image_url")
+  linkUrl    String?   @map("link_url")
+  buttonText String?   @map("button_text")
+  active     Boolean   @default(true)
+  startsAt   DateTime? @map("starts_at")
+  endsAt     DateTime? @map("ends_at")
+  viewCount  Int       @default(0) @map("view_count")
+  clickCount Int       @default(0) @map("click_count")
+  createdAt  DateTime  @default(now()) @map("created_at")
+  updatedAt  DateTime  @updatedAt @map("updated_at")
+  deletedAt  DateTime? @map("deleted_at")
+
+  @@map("ads")
 }

@@ -1,7 +1,7 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { mediaSrc } from '@/lib/api';
+import { mediaSrc, uploadPhoto } from '@/lib/api';
 import type { AdminUser } from '@/lib/users';
 
 const PATHS = {
@@ -32,6 +32,47 @@ export function Avatar({ name, url, size = 42 }: { name: string; url: string | n
     <img className="ava" style={box} src={src} alt="" onError={() => setBroken(true)} />
   ) : (
     <span className="ava letter" style={{ ...box, fontSize: size * 0.4 }}>{(name || '?').trim().charAt(0).toUpperCase()}</span>
+  );
+}
+
+/** A tournament's or post's photo; the app's own colour when there is none. */
+export function Cover({ url, big }: { url: string | null; big?: boolean }) {
+  const [broken, setBroken] = useState(false);
+  const src = mediaSrc(url);
+  useEffect(() => setBroken(false), [src]);
+  const cls = `cover ${big ? 'big' : ''}`;
+  return src && !broken ? (
+    // eslint-disable-next-line @next/next/no-img-element
+    <img className={cls} src={src} alt="" loading="lazy" onError={() => setBroken(true)} />
+  ) : (
+    <span className={`${cls} none`}><Icon name="tournaments" size={big ? 40 : 20} /></span>
+  );
+}
+
+/** Choose a photo from the computer or phone; it is uploaded at once. */
+export function PhotoField({ label, value, onChange }: { label: string; value: string | null; onChange: (url: string | null) => void }) {
+  const [state, setState] = useState<'idle' | 'busy' | string>('idle');
+  async function pick(file: File | undefined) {
+    if (!file) return;
+    setState('busy');
+    try {
+      onChange(await uploadPhoto(file));
+      setState('idle');
+    } catch (e: any) {
+      setState(e?.message ?? 'The photo was not uploaded.');
+    }
+  }
+  return (
+    <>
+      <label htmlFor={`photo-${label}`}>{label}</label>
+      <div className="photofield">
+        <Cover url={value} />
+        <input id={`photo-${label}`} type="file" accept="image/*" disabled={state === 'busy'} onChange={(e) => void pick(e.target.files?.[0])} />
+        {value && <button type="button" className="linkbtn" onClick={() => onChange(null)}>Take it off</button>}
+      </div>
+      {state === 'busy' && <p className="fieldhint">Uploading…</p>}
+      {state !== 'busy' && state !== 'idle' && <p className="fieldhint bad">{state}</p>}
+    </>
   );
 }
 

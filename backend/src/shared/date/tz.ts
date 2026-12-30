@@ -2,7 +2,7 @@
 export function offsetMinutes(tz: string, at: Date): number {
   const dtf = new Intl.DateTimeFormat('en-US', {
     timeZone: tz,
-    hour12: false,
+    hourCycle: 'h23', // midnight is 00, not 24 of the day before
     year: 'numeric',
     month: '2-digit',
     day: '2-digit',

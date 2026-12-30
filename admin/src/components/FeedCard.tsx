@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { mediaSrc } from '@/lib/api';
-import { fmtAgo, fmtCalendar, fmtCount } from '@/lib/format';
+import { fmtAgo, fmtCalendar, fmtClock, fmtCount } from '@/lib/format';
 import type { AdminPost } from '@/lib/posts';
 import { PHASE, type TournamentRow } from '@/lib/tournaments';
 import type { FlightRecord } from '@/lib/admin';
@@ -159,7 +159,8 @@ export function PersonCard({ person: u, what }: { person: AdminUser; what?: Reac
       title={u.display_name}
       by={`@${u.username}`}
       tags={[u.is_bot ? { label: 'Bot', tone: 'grey' } : { label: 'Person', tone: 'blue' }]}
-      details={u.city ? `From ${u.city}` : `Joined ${fmtAgo(u.created_at)}`}
+      details={`Joined ${fmtAgo(u.created_at)}`}
+      more={u.city ? `From ${u.city}` : undefined}
       stats={<span className="fstat"><b className="num">{fmtCount(u.follower_count)}</b> {u.follower_count === 1 ? 'follower' : 'followers'}</span>}
     />
   );
@@ -176,6 +177,7 @@ export function RecordCard({ record: r, what, onOpen }: { record: FlightRecord; 
       by="Flight record"
       tags={[r.is_deleted ? { label: 'Deleted', tone: 'bad' } : r.is_live ? { label: 'Live', tone: 'ok' } : { label: 'Finished', tone: 'grey' }]}
       details={`${r.returned} of ${r.total_pigeons} home`}
+      more={`Released ${fmtCalendar(r.date, true)}, ${fmtClock(r.fly_time)}`}
       stats={<><Stat icon="heart" n={r.like_count} /><Stat icon="eye" n={r.view_count} /></>}
       gone={r.is_deleted}
     />

@@ -37,7 +37,7 @@ export default function ActivityFeed({ events, onChanged }: { events: ActivityEv
 
   function card(e: ActivityEvent) {
     const key = `${e.type}${e.target_id}${e.at}`;
-    const what = <><b>{SAY[e.type] ?? e.type}</b><span>{fmtDay(e.at)}, {fmtTime(e.at)}</span></>;
+    const what = <><b>{SAY[e.type] ?? e.type}</b><span>{fmtDay(e.at, undefined, false)}, {fmtTime(e.at)}</span></>;
     if (e.post) return <PostCard key={key} post={e.post} what={what} onOpen={() => setOpen(e.post)} />;
     if (e.tournament) return <TournamentCard key={key} tournament={e.tournament} what={what} />;
     if (e.person) return <PersonCard key={key} person={e.person} what={what} />;

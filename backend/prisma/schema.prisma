@@ -866,6 +866,8 @@ model AdsConfig {
   fullScreen       Boolean  @default(false) @map("full_screen")
   fullScreenPerDay Int      @default(2) @map("full_screen_per_day")
   appOpen          Boolean  @default(false) @map("app_open")
+  /// AdMob: ids and switches, read by modules/ads/google-ads.ts
+  google           Json     @default("{}")
   updatedAt        DateTime @updatedAt @map("updated_at")
 
   @@map("ads_config")

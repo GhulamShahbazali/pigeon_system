@@ -12,7 +12,7 @@ What the app must show in front of a person, and the switches behind it. ✅ imp
 | `GET /v1/admin/app-config` | superadmin | config + `versions[]` | how many phones have each version |
 | `PATCH /v1/admin/app-config` | superadmin | config | any of the fields; `422` when the oldest allowed is newer than the newest, or an update is forced without a newest version |
 
-**Status:** `{ dialogs[], notice, support_whatsapp, privacy_url, terms_url, features{posting, chat, tournaments, go_live, signups} }`. `app/me/status` also has `ads`: `{ posts_gap, tournament_list, tournament_page, full_screen_per_day, app_open, items[{ id, title, body, image_url, link_url, button_text }] }`, everything 0 or false when no ad is running; visitors see no ads
+**Status:** `{ dialogs[], notice, support_whatsapp, privacy_url, terms_url, features{posting, chat, tournaments, go_live, signups} }`. `app/me/status` also has `ads`: `{ posts_gap, tournament_list, tournament_page, full_screen_per_day, app_open, items[{ id, title, body, image_url, link_url, button_text }] }`, everything 0 or false when no ad is running; visitors see no ads. `ads.google` is null when Google ads are off, else `{ test, units { kind: id or null when that kind is off }, posts_gap, tournament_list, every_screens, minutes_between, reward_minutes, app_open_hours, banner_off[] }` (an id is `""` in test mode when none was added)
 
 **Dialog:** `{ type: maintenance|suspended|blocked|update|warning|message, id, title, message, dismissible, until, url }`. Shown one at a time, in the order given. `title`/`message` null = the app writes it in the person's language. `id` set = report closing it with `ack`.
 

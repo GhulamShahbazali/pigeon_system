@@ -46,7 +46,7 @@ The SuperAdmin's own ads; no ad network. The app gets them in `app/me/status` (s
 |---------------|---|-------|
 | `POST /v1/ads/{id}/view` · `click` | `204` | anyone signed in; each person counts at most once an hour |
 | `GET /v1/admin/ads` | `{ settings, ads[] }` | with `view_count` and `click_count` |
-| `PATCH /v1/admin/ads/settings` | `204` | `enabled, between_posts, posts_gap (3 to 50), tournament_list, tournament_page, full_screen, full_screen_per_day (1 to 10), app_open` |
+| `PATCH /v1/admin/ads/settings` | `204` | `enabled, between_posts, posts_gap (3 to 50), tournament_list, tournament_page, full_screen, full_screen_per_day (1 to 10), app_open`, and `google { on, test, units { banner, native, interstitial, rewarded, rewarded_interstitial, app_open: { id, on } }, every_screens (3 to 50), minutes_between, reward_minutes, app_open_hours, banner_off[] }`. Everything is optional and the rest stays, also inside `google`. `409` when two kinds have the same id |
 | `POST /v1/admin/ads` · `PATCH {id}` | `201 { id }` · `204` | the whole ad: `{ title, body?, image_url?, link_url? (https only), button_text?, active, starts_at?, ends_at? }` |
 | `DELETE /v1/admin/ads/{id}` | `204` | soft |
 

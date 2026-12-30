@@ -50,7 +50,7 @@ function errorText(err: any, fallback: string): string {
   const fields = err?.details?.fields as Record<string, string> | undefined;
   const first = fields && Object.entries(fields)[0];
   if (!first) return err?.message ?? fallback;
-  const name = first[0].replace(/_/g, ' ');
+  const name = first[0].split('.').slice(-2).join(' ').replace(/_/g, ' ').replace(/ id$/, ' ID');
   return err.code === 'invalid_request' ? `${name[0].toUpperCase()}${name.slice(1)}: ${first[1]}` : err.message;
 }
 

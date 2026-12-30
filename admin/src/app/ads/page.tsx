@@ -2,9 +2,10 @@
 
 import { useState } from 'react';
 import AdDialog from '@/components/AdDialog';
+import GoogleAdsPanel, { GoogleAdsTimes } from '@/components/GoogleAdsPanel';
 import { AdPreview } from '@/components/PhonePreview';
 import { Confirm, Cover, Toggle } from '@/components/ui';
-import { adState, Ads, type AdsSettings, type OwnAd } from '@/lib/ads';
+import { adState, Ads, type AdsPatch, type AdsSettings, type GoogleAdsPatch, type OwnAd } from '@/lib/ads';
 import { fmtCount, fmtDate } from '@/lib/format';
 import { useAdminPage } from '@/lib/useAdminPage';
 
@@ -18,11 +19,11 @@ interface Place {
   pick?: { key: 'posts_gap' | 'full_screen_per_day'; from: number[]; say: (n: number) => string };
 }
 const PLACES: Place[] = [
-  { key: 'between_posts', title: 'Between posts', hint: 'One ad after every', pick: { key: 'posts_gap', from: [5, 8, 12, 20], say: (n) => `${n} posts` } },
-  { key: 'tournament_list', title: 'Tournament list', hint: 'A small ad after every 5 tournaments' },
-  { key: 'tournament_page', title: 'Bottom of tournament page', hint: 'A thin banner' },
-  { key: 'full_screen', title: 'Full screen', hint: 'When they leave a tournament, at most', pick: { key: 'full_screen_per_day', from: [1, 2, 3, 5], say: (n) => `${n} a day` } },
-  { key: 'app_open', title: 'When the app opens', hint: 'Best left off, people dislike it' },
+  { key: 'between_posts', title: 'Between posts', hint: 'Your own or Google\'s, after every', pick: { key: 'posts_gap', from: [5, 8, 12, 20], say: (n) => `${n} posts` } },
+  { key: 'tournament_list', title: 'Tournament list', hint: 'Your own or Google\'s, a small one after every 5 tournaments' },
+  { key: 'tournament_page', title: 'Bottom of tournament page', hint: 'A thin banner with your own ad' },
+  { key: 'full_screen', title: 'Full screen', hint: 'Your own ad when they leave a tournament, at most', pick: { key: 'full_screen_per_day', from: [1, 2, 3, 5], say: (n) => `${n} a day` } },
+  { key: 'app_open', title: 'When the app opens', hint: 'Your own ad. Google\'s then stays away at the start' },
 ];
 
 export default function AdsPage() {
@@ -31,7 +32,8 @@ export default function AdsPage() {
   const [removing, setRemoving] = useState<OwnAd | null>(null);
   if (!data) return error ? <div className="err">{error}</div> : <p className="muted">Loading…</p>;
   const { settings: s, ads } = data;
-  const save = (patch: Partial<AdsSettings>, text = 'Saved') => void run(() => Ads.save(patch), text);
+  const save = (patch: AdsPatch, text = 'Saved') => void run(() => Ads.save(patch), text);
+  const saveGoogle = (google: GoogleAdsPatch, text?: string) => save({ google }, text);
   const running = ads.filter((a) => adState(a) === 'running');
 
   return (
@@ -39,7 +41,7 @@ export default function AdsPage() {
       <div className="pagehead">
         <div>
           <h1>Ads</h1>
-          <p>Choose where ads appear and how often. Open apps follow within seconds. They show in app version 1.2.0 and newer.</p>
+          <p>Choose where ads appear and how often. Open apps follow within seconds. Your own ads show in app version 1.2.0 and newer, Google ads in 1.3.0 and newer.</p>
         </div>
         <div className="acts">
           <b>{s.enabled ? 'Ads are on' : 'Ads are off'}</b>
@@ -47,9 +49,10 @@ export default function AdsPage() {
         </div>
       </div>
       {error && <div className="err">{error}</div>}
-      {s.enabled && !running.length && <div className="hintbox" style={{ margin: '0 0 16px' }}>Ads are on, but no ad is running. Add one below.</div>}
+      {s.enabled && !running.length && !s.google.on && <div className="hintbox" style={{ margin: '0 0 16px' }}>Ads are on, but Google ads are off and none of your own is running.</div>}
       <div className="cols" style={{ marginTop: 0 }}>
         <div className="stack">
+          <GoogleAdsPanel google={s.google} busy={busy} save={saveGoogle} />
           <div className="panel padded">
             <h2>Where ads appear</h2>
             {PLACES.map(({ key, title, hint, pick }) => (
@@ -92,9 +95,10 @@ export default function AdsPage() {
         </div>
         <div className="stack">
           <div className="panel previewbox"><AdPreview ad={running[0] ?? ads[0] ?? null} /></div>
+          <GoogleAdsTimes google={s.google} busy={busy} save={saveGoogle} />
           <div className="panel padded">
-            <h2>Ad account</h2>
-            <p className="muted" style={{ lineHeight: 1.55 }}>Google AdMob is not connected. You can run your own ads without it.</p>
+            <h2>Which ad shows</h2>
+            <p className="muted" style={{ lineHeight: 1.55 }}>While one of your own ads is running, it takes the places between posts and tournaments. When none is running, Google fills them. The banner at the bottom of a screen is always Google&apos;s.</p>
           </div>
         </div>
       </div>

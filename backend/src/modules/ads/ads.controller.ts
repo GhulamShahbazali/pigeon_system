@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { AuthUser, CurrentUser, Roles } from '../../shared/auth/decorators';
 import { ZodValidationPipe } from '../../shared/pipes/zod-validation.pipe';
 import { mediaUrl } from '../../shared/validation/media-url';
+import { GoogleAdsPatch } from './google-ads';
 import { AdInput, AdsService, AdsSettings } from './ads.service';
 
 const SettingsSchema = z
@@ -16,6 +17,7 @@ const SettingsSchema = z
     full_screen: z.boolean(),
     full_screen_per_day: z.number().int().min(1).max(10),
     app_open: z.boolean(),
+    google: GoogleAdsPatch,
   })
   .partial()
   .strict();
@@ -51,7 +53,7 @@ const toInput = (b: z.infer<typeof AdSchema>): AdInput => ({
   startsAt: b.starts_at,
   endsAt: b.ends_at,
 });
-const toSettings = (b: z.infer<typeof SettingsSchema>): Partial<AdsSettings> =>
+const toSettings = (b: Omit<z.infer<typeof SettingsSchema>, 'google'>): Partial<AdsSettings> =>
   Object.fromEntries(Object.entries(b).map(([k, v]) => [k.replace(/_(\w)/g, (_, c: string) => c.toUpperCase()), v]));
 const toRow = (a: Ad) => ({
   id: a.id,
@@ -86,7 +88,7 @@ export class AdsController {
   @Roles('superadmin')
   @Get('admin/ads')
   async overview() {
-    const { config: c, ads } = await this.ads.overview();
+    const { config: c, google, ads } = await this.ads.overview();
     return {
       data: {
         settings: {
@@ -98,6 +100,7 @@ export class AdsController {
           full_screen: c.fullScreen,
           full_screen_per_day: c.fullScreenPerDay,
           app_open: c.appOpen,
+          google,
         },
         ads: ads.map(toRow),
       },
@@ -107,8 +110,11 @@ export class AdsController {
   @Roles('superadmin')
   @Patch('admin/ads/settings')
   @HttpCode(204)
-  settings(@CurrentUser() u: AuthUser, @Body(new ZodValidationPipe(SettingsSchema)) b: z.infer<typeof SettingsSchema>) {
-    return this.ads.saveSettings(u.id, toSettings(b));
+  settings(
+    @CurrentUser() u: AuthUser,
+    @Body(new ZodValidationPipe(SettingsSchema)) { google, ...own }: z.infer<typeof SettingsSchema>,
+  ) {
+    return this.ads.saveSettings(u.id, toSettings(own), google);
   }
 
   @Roles('superadmin')

@@ -11,7 +11,28 @@ export interface AdsSettings {
   full_screen: boolean;
   full_screen_per_day: number;
   app_open: boolean;
+  google: GoogleAds;
 }
+
+export const UNIT_KINDS = ['banner', 'native', 'interstitial', 'rewarded', 'rewarded_interstitial', 'app_open'] as const;
+export type UnitKind = (typeof UNIT_KINDS)[number];
+interface AdUnit {
+  id: string;
+  on: boolean;
+}
+/** AdMob, as stored on the server (backend: modules/ads/google-ads.ts). */
+export interface GoogleAds {
+  on: boolean;
+  test: boolean;
+  units: Record<UnitKind, AdUnit>;
+  every_screens: number;
+  minutes_between: number;
+  reward_minutes: number;
+  app_open_hours: number;
+  banner_off: string[];
+}
+export type GoogleAdsPatch = Partial<Omit<GoogleAds, 'units'>> & { units?: Partial<Record<UnitKind, Partial<AdUnit>>> };
+export type AdsPatch = Partial<Omit<AdsSettings, 'google'>> & { google?: GoogleAdsPatch };
 
 export interface AdForm {
   title: string;
@@ -33,7 +54,7 @@ export const NEW_AD: AdForm = { title: '', body: null, image_url: null, link_url
 
 export const Ads = {
   get: () => api.get<{ settings: AdsSettings; ads: OwnAd[] }>('/admin/ads'),
-  save: (patch: Partial<AdsSettings>) => api.patch('/admin/ads/settings', patch),
+  save: (patch: AdsPatch) => api.patch('/admin/ads/settings', patch),
   add: (ad: AdForm) => api.post<{ id: string }>('/admin/ads', ad),
   edit: (id: string, ad: AdForm) => api.patch(`/admin/ads/${id}`, ad),
   remove: (id: string) => api.del(`/admin/ads/${id}`),

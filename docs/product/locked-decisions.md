@@ -19,7 +19,7 @@
 | G7 | Default language | ❓ device locale vs English | ❓ |
 | G8 | Global elevated role | **SuperAdmin** only (web panel). No other global roles. | ✅ |
 | G9 | Deletion policy | **Soft-delete / hide** content; never hard-delete rows referenced by other records | 🟡 |
-| G10 | Monetization | No payments/premium. **Ads requested by the lead 2026-12-30**: own ads, controlled from the admin panel, off until turned on. AdMob is open (needs the lead's account) | 🟡 |
+| G10 | Monetization | No payments/premium. **Ads requested by the lead 2026-12-30**: own ads and **Google AdMob**, both controlled from the admin panel (ids, each kind, each screen, how often, one switch for all), off until turned on. An own ad comes before Google's. Details: [admin-panel.md](admin-panel.md) | ✅ |
 | G11 | Landing screen | **Home** — a dashboard shown first after sign-in | ✅ |
 | G12 | Bottom navigation | **Home · Tournaments · ＋ (create) · Records · Profile** | ✅ |
 | G13 | Home contents | **Live now** strip · **featured tournament(s)** · **posts feed** (the posts feed lives inside Home — no separate Posts tab) | ✅ |
@@ -235,9 +235,10 @@ Card shows: title, schedule summary, **overall total average**, like/view counts
 
 ## Change log
 
+- **v1.2 (2026-12-30):** G10 AdMob with ids and switches in the admin panel, from app version 1.3.0.
 - **v1.1 (2026-12-30):** Admin panel scope from the lead: A5 split into block and suspend, A6 warnings, AD10–AD15, G10 ads requested. Details in [`admin-panel.md`](admin-panel.md).
 - **v1.0 (2026-10-03):** Initial product decisions captured from the lead's spec — Tournaments, Posts, Personal Records, Settings, Admin panel. Items marked ❓ moved to `open-questions.md`.
 
 ---
 
-*locked-decisions.md · Version 1.1 · 2026-12-30*
+*locked-decisions.md · Version 1.2 · 2026-12-30*

@@ -3,19 +3,20 @@ import { Ad, AdsConfig, Prisma } from '@prisma/client';
 import { PrismaService } from '../../shared/prisma/prisma.service';
 import { RedisService } from '../../shared/redis/redis.service';
 import { EmitService } from '../../shared/socket/emit.service';
-import { NotFoundError } from '../../shared/errors/common-errors';
+import { ConflictError, NotFoundError } from '../../shared/errors/common-errors';
+import { GoogleAds, googleAdsForApp, GoogleAdsPatch, mergeGoogleAds, readGoogleAds, sharedUnit } from './google-ads';
 
-export type AdsSettings = Omit<AdsConfig, 'id' | 'updatedAt'>;
+export type AdsSettings = Omit<AdsConfig, 'id' | 'updatedAt' | 'google'>;
 export type AdInput = Pick<Ad, 'title' | 'body' | 'imageUrl' | 'linkUrl' | 'buttonText' | 'active' | 'startsAt' | 'endsAt'>;
 
 const CACHE_MS = 30_000;
 /** The same person looking again within this time is not counted again. */
 const COUNT_AGAIN_SEC = 3600;
 
-/** The SuperAdmin's own ads. No ad network is used. */
+/** The SuperAdmin's own ads, and where Google's (AdMob) show. An own ad comes first. */
 @Injectable()
 export class AdsService {
-  private cached?: { value: { config: AdsConfig; ads: Ad[] }; at: number };
+  private cached?: { value: { config: AdsConfig; google: GoogleAds; ads: Ad[] }; at: number };
 
   constructor(
     private readonly prisma: PrismaService,
@@ -25,7 +26,7 @@ export class AdsService {
 
   /** What a phone needs to show ads by itself. */
   async forApp() {
-    const { config: c, ads } = await this.read();
+    const { config: c, google, ads } = await this.read();
     const now = Date.now();
     const running = c.enabled ? ads.filter((a) => a.active && !(a.startsAt && +a.startsAt > now) && !(a.endsAt && +a.endsAt <= now)) : [];
     const on = running.length > 0;
@@ -44,6 +45,13 @@ export class AdsService {
         link_url: a.linkUrl,
         button_text: a.buttonText,
       })),
+      google: c.enabled
+        ? googleAdsForApp(google, {
+            postsGap: c.betweenPosts ? c.postsGap : 0,
+            tournamentList: c.tournamentList,
+            ownAppOpen: on && c.appOpen,
+          })
+        : null,
     };
   }
 
@@ -57,13 +65,19 @@ export class AdsService {
   // ---- panel ----
   async overview() {
     this.cached = undefined;
-    const { config, ads } = await this.read();
-    return { config, ads };
+    return this.read();
   }
 
-  async saveSettings(adminId: string, patch: Partial<AdsSettings>): Promise<void> {
+  async saveSettings(adminId: string, own: Partial<AdsSettings>, googlePatch?: GoogleAdsPatch): Promise<void> {
+    let google: GoogleAds | undefined;
+    if (googlePatch) {
+      google = mergeGoogleAds((await this.overview()).google, googlePatch);
+      const shared = sharedUnit(google);
+      if (shared) throw new ConflictError(`The same ID is used for ${shared.map((k) => k.replace(/_/g, ' ')).join(' and ')}. Each kind of ad has its own.`);
+    }
+    const patch = { ...own, ...(google && { google }) };
     await this.prisma.adsConfig.upsert({ where: { id: 1 }, create: { id: 1, ...patch }, update: patch });
-    await this.changed(adminId, 'settings', 'ads', 'ads', JSON.stringify(patch));
+    await this.changed(adminId, 'settings', 'ads', 'ads', JSON.stringify({ ...own, ...(googlePatch && { google: googlePatch }) }));
   }
 
   async create(adminId: string, input: AdInput): Promise<{ id: string }> {
@@ -94,7 +108,7 @@ export class AdsService {
       this.prisma.adsConfig.upsert({ where: { id: 1 }, create: { id: 1 }, update: {} }),
       this.prisma.ad.findMany({ where: { deletedAt: null }, orderBy: { createdAt: 'desc' } }),
     ]);
-    this.cached = { value: { config, ads }, at: Date.now() };
+    this.cached = { value: { config, google: readGoogleAds(config.google), ads }, at: Date.now() };
     return this.cached.value;
   }
 

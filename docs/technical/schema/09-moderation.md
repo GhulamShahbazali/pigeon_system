@@ -80,7 +80,7 @@ What the rules caught by themselves. Never holds the text of a private message.
 A message to many: `kind` (`notification|message|update`), `title`, `body`, `strict`, `audience` (json), `entity_type` + `entity_id` or `link_url` (what it opens), `send_at`, `started_at`, `sent_at`, `cancelled_at`, `recipients`, `admin_id`. **Index:** `(send_at)`.
 
 ## Table: `ads_config`
-One row (`id = 1`): `enabled` (off at first), `between_posts` + `posts_gap`, `tournament_list`, `tournament_page`, `full_screen` + `full_screen_per_day`, `app_open`.
+One row (`id = 1`): `enabled` (off at first), `between_posts` + `posts_gap`, `tournament_list`, `tournament_page`, `full_screen` + `full_screen_per_day`, `app_open`, `google` (json: AdMob ids and switches, defaults in `modules/ads/google-ads.ts`).
 
 ## Table: `ads`
 `title`, `body`, `image_url`, `link_url`, `button_text`, `active`, `starts_at`, `ends_at`, `view_count`, `click_count`, `deleted_at` (soft).

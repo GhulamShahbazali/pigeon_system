@@ -13,7 +13,7 @@ Works on desktop, tablet (icon menu) and phone (bottom bar: Home, Users, Tournam
 | Tournaments | Open any tournament; edit everything; add, edit, remove lofts and pigeons; see late and changed entries and who made them | 2 |
 | Safety | Reports, plus posts and tournaments caught automatically; words that are never allowed; what happens the 1st, 2nd and 3rd time | 3 |
 | Dashboard, Bots, Flight records, Activity log, Notifications | Overview, the redesigned bots page, records, who changed what, message to everyone | 4 |
-| Ads | Own ads and (with an AdMob account) Google ads, where and how often | 5 |
+| Ads | Own ads and Google ads (AdMob): ids, where and how often | 5 |
 
 ## What a person sees in the app
 
@@ -34,10 +34,28 @@ The server decides; the app only draws. `GET /v1/app/me/status` returns the dial
 
 ## Ads
 
-- Only the SuperAdmin's own ads. Google AdMob needs the lead's account and a store release.
-- All ads are off until the SuperAdmin turns them on. They show in app version 1.2.0 and newer, to people who are signed in.
-- A full screen ad shows when someone leaves a tournament, at most as often a day as set, and can be closed at once. Warnings and update dialogs come before it.
-- Every ad says "Ad" in the person's language.
+- Two sources: the SuperAdmin's own ads (app 1.2.0 and newer) and Google AdMob (Android app 1.3.0 and newer). Only for people who are signed in.
+- "Ads are on" is the one switch for everything. Google ads have a second one, and each of the six kinds its own. All ads are off until turned on.
+- Between posts and in the tournament list an own ad comes first; Google fills the places while none is running.
+- An own full screen ad shows when someone leaves a tournament, at most as often a day as set, and can be closed at once. Warnings and update dialogs come before it.
+- Every own ad says "Ad" in the person's language.
+
+### Google ads
+
+| Kind | Where | Off when |
+|---|---|---|
+| Banner | Under every screen without the bottom menu; each screen has a switch. Hidden while the keyboard is open. Off by default for chat and the "new post / tournament / record" forms (Google forbids banners beside a text box) | |
+| Native advanced | Between posts, tournament list | an own ad is running |
+| Interstitial | Going back to a screen, after a number of opened screens (6) and minutes (3) | the screen they return to is a chat or a form |
+| Rewarded interstitial | Takes turns with the interstitial; asks first with a 5 second countdown and "No thanks" | same |
+| Rewarded | In the app's settings, only when they tap it | |
+| App open | On the splash screen (waits 3 seconds at most) and coming back after 30 seconds, once in 4 hours. Not on the very first start | an own ad shows at the start |
+
+- The reward is time without any ads (30 minutes), own ads included. It is kept over a restart.
+- **Test ads** shows Google's sample ads to everyone. It is on until turned off; debug builds always use sample ads.
+- The AdMob **app** id is part of the app (`AndroidManifest.xml`), Google does not allow changing it from outside. The six **ad unit** ids come from the panel.
+- Consent (EU, UK): the app shows the message made in AdMob under Privacy & messaging. Without one, ads are not personalized.
+- iOS shows no Google ads until it has an app id of its own.
 
 ## Limits agreed
 

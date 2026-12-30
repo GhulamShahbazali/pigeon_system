@@ -58,6 +58,7 @@
 | `go_router` | routing + **deep links** (tournament links) |
 | `firebase_core` · `firebase_auth` · `google_sign_in` · `sign_in_with_apple` | auth |
 | `firebase_messaging` | push |
+| `google_mobile_ads` 6.0.0 | Google ads (G10); newer ones need a newer Flutter. Needs Android 7.0 |
 | `flutter_secure_storage` · `shared_preferences` | token + prefs |
 | `image_picker` · `cached_network_image` | photos (participant, cover, post, chat) |
 | `record` · `audioplayers` · `path_provider` | chat **voice notes** (capture + playback) |

@@ -40,6 +40,7 @@ function FeedCard(p: {
   by?: string;
   tags?: Tag[];
   details: string;
+  more?: string;
   stats: React.ReactNode;
   person?: { display_name: string; photo_url: string | null };
   /** Shown large on the cover, for a card about a person. */
@@ -71,7 +72,7 @@ function FeedCard(p: {
         </span>
       </span>
       <span className="fbody">
-        <span className="fdetails">{p.details}</span>
+        <span className="fdetails">{p.details}{p.more && <span>{p.more}</span>}</span>
         <span className="fstats">
           {p.stats}
           {p.person && <Avatar name={p.person.display_name} url={p.person.photo_url} size={26} />}
@@ -116,10 +117,18 @@ export function PostCard({ post: p, ...rest }: { post: AdminPost; what?: React.R
   );
 }
 
+const many = (n: number, one: string) => `${n} ${one}${n === 1 ? '' : 's'}`;
+
+function progress(t: TournamentRow): string {
+  if (t.phase === 'upcoming') return `${many(t.num_days, 'day')} from ${fmtCalendar(t.start_date, true)}`;
+  if (t.phase === 'completed') return `${many(t.num_days, 'day')}, started ${fmtCalendar(t.start_date, true)}`;
+  return `Day ${t.days_flown} of ${t.num_days}`;
+}
+
 export function TournamentCard({ tournament: t, what }: { tournament: TournamentRow; what?: React.ReactNode }) {
   const tags: Tag[] = [t.is_deleted ? { label: 'Deleted', tone: 'bad' } : PHASE[t.phase]];
+  if (t.is_featured) tags.push({ label: 'Featured', tone: 'blue' });
   if (t.is_hidden) tags.push({ label: 'Hidden', tone: 'grey' });
-  const days = `${t.num_days} ${t.num_days === 1 ? 'day' : 'days'} from ${fmtCalendar(t.start_date, true)}`;
   return (
     <FeedCard
       what={what}
@@ -129,7 +138,8 @@ export function TournamentCard({ tournament: t, what }: { tournament: Tournament
       title={t.title}
       by={`by ${t.organizer.display_name}${t.organizer.is_bot ? ', bot' : ''}`}
       tags={tags}
-      details={`${days}, ${t.pigeon_count} ${t.pigeon_count === 1 ? 'pigeon' : 'pigeons'}`}
+      details={progress(t)}
+      more={`${many(t.lofts, 'loft')}, ${many(t.pigeon_count, 'pigeon')} each`}
       stats={<><Stat icon="heart" n={t.like_count} /><Stat icon="eye" n={t.view_count} /></>}
       person={t.organizer}
       gone={t.is_deleted || t.is_hidden}
@@ -160,7 +170,7 @@ export function RecordCard({ record: r, what }: { record: NonNullable<ActivityEv
       what={what}
       tone="dusk"
       photo={null}
-      title={`${r.total_pigeons} ${r.total_pigeons === 1 ? 'pigeon' : 'pigeons'} flown`}
+      title={`${many(r.total_pigeons, 'pigeon')} flown`}
       by="Flight record"
       tags={[r.is_deleted ? { label: 'Deleted', tone: 'bad' } : r.is_live ? { label: 'Live', tone: 'ok' } : { label: 'Finished', tone: 'grey' }]}
       details={`${r.returned} of ${r.total_pigeons} home`}
